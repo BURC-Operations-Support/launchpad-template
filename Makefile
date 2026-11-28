@@ -113,22 +113,23 @@ endif
 
 # Apply standardized Python and C/C++ formatting.
 format:
-	@$(RUN) ruff format src
+	@$(RUN) ruff format src scripts
 	@$(RUN) bash scripts/cpp-format.sh
 
 # Apply safe automated Python linting fixes.
 fix:
-	@$(RUN) ruff check --fix src
+	@$(RUN) ruff check --fix src scripts
 
 # Verify formatting without modifying source files.
 format-check:
-	@$(RUN) ruff format --check src
+	@$(RUN) ruff format --check src scripts
 	@$(RUN) bash scripts/cpp-format.sh --check
 
 # Perform static analysis without modifying source files.
 lint:
-	@$(RUN) ruff check src
+	@$(RUN) ruff check src scripts
 	@$(RUN) pyright
+	@$(RUN) bash scripts/cpp-lint.sh
 
 # Execute all static quality gates.
 check: format-check lint

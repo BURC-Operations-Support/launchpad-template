@@ -74,3 +74,46 @@ ignore = [
 quote-style = "double"
 indent-style = "space"
 line-ending = "lf"
+
+# ============================================================
+# Python automated testing
+# ============================================================
+
+[tool.pytest.ini_options]
+
+# Discover package-local tests and workspace-level
+# integration and end-to-end tests.
+testpaths = [
+    "src",
+    "tests",
+]
+
+# Standardized test naming conventions.
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+
+# Do not discover tests in generated workspace artifacts.
+norecursedirs = [
+    "build",
+    "install",
+    "log",
+    ".git",
+    ".venv",
+    "__pycache__",
+]
+
+# Reject unregistered markers and invalid configuration.
+addopts = [
+    "--strict-markers",
+    "--strict-config",
+    "--import-mode=importlib",
+    "-ra",
+]
+
+# Standardized test categories.
+markers = [
+    "integration: tests involving multiple application components",
+    "e2e: end-to-end system tests",
+    "hardware: tests requiring physical robot hardware",
+]
