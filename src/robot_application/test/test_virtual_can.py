@@ -1,6 +1,7 @@
 """Unit tests for virtual CAN communication."""
 
 import pytest
+
 from robot_application.emulators.virtual_can import VirtualCanTransport
 from robot_application.interfaces.can_transport import CanFrame
 
