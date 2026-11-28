@@ -33,7 +33,7 @@ do
 done
 
 # Verify the production Python environment.
- /opt/venv/bin/python -c '
+/opt/venv/bin/python -c '
 import rclpy
 import robot_application
 '
@@ -49,17 +49,52 @@ ros2 launch robot_bringup bringup_launch.py mode:=sim \
 
 LAUNCH_PID=$!
 
+# Ensure application shutdown is bounded. A smoke test
+# must never hang indefinitely while cleaning up processes.
 cleanup() {
-    kill -INT "$LAUNCH_PID" 2>/dev/null || true
+    local exit_code=$?
+
+    trap - EXIT
+
+    printf '\n[INFO] Shutting down simulation...\n'
+
+    if kill -0 "$LAUNCH_PID" 2>/dev/null; then
+        kill -TERM "$LAUNCH_PID" 2>/dev/null || true
+
+        # Allow up to five seconds for graceful termination.
+        for ((attempt=1; attempt<=10; attempt++)); do
+            if ! kill -0 "$LAUNCH_PID" 2>/dev/null; then
+                break
+            fi
+
+            sleep 0.5
+        done
+
+        # Escalate if graceful termination failed.
+        if kill -0 "$LAUNCH_PID" 2>/dev/null; then
+            printf '[WARN] Forcing application termination.\n'
+
+            kill -KILL "$LAUNCH_PID" 2>/dev/null || true
+        fi
+    fi
+
     wait "$LAUNCH_PID" 2>/dev/null || true
 
     printf '\n--- Application output ---\n'
     cat "$LOG_FILE"
 
     rm -f "$LOG_FILE"
+
+    if [[ "$exit_code" -eq 0 ]]; then
+        printf '\n[SUCCESS] Production smoke test passed.\n'
+    fi
+
+    exit "$exit_code"
 }
 
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # Wait for evidence of successful communication between
 # the Python heartbeat publisher and C++ subscriber.
@@ -71,7 +106,6 @@ for ((attempt=1; attempt<=30; attempt++)); do
 
     if grep -q 'Received heartbeat' "$LOG_FILE"; then
         printf '[PASS] ROS inter-node communication\n'
-        printf '\n[SUCCESS] Production smoke test passed.\n'
         exit 0
     fi
 
