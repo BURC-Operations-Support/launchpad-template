@@ -23,8 +23,8 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help preflight setup format lint check \
-        build test run clean update-platform
+.PHONY: help preflight setup format fix format-check \
+        lint check build test run clean update-platform
 
 
 # ============================================================
@@ -65,6 +65,8 @@ help:
 	@printf '  make setup            Install project dependencies\n'
 	@printf '\nDevelopment:\n'
 	@printf '  make format           Automatically format source code\n'
+	@printf '  make fix              Apply safe automatic lint fixes\n'
+	@printf '  make format-check     Verify source code formatting\n'
 	@printf '  make lint             Identify code quality violations\n'
 	@printf '  make check            Execute static quality checks\n'
 	@printf '  make build            Build the ROS workspace\n'
@@ -97,7 +99,33 @@ ifeq ($(IN_CONTAINER),false)
 	@docker compose up -d --build dev
 endif
 	@$(RUN) bash scripts/setup.sh
-	
+
+# ============================================================
+# Static analysis and code quality
+# ============================================================
+
+# Apply standardized Python and C/C++ formatting.
+format:
+	@$(RUN) ruff format src
+	@$(RUN) bash scripts/cpp-format.sh
+
+# Apply safe automated Python linting fixes.
+fix:
+	@$(RUN) ruff check --fix src
+
+# Verify formatting without modifying source files.
+format-check:
+	@$(RUN) ruff format --check src
+	@$(RUN) bash scripts/cpp-format.sh --check
+
+# Perform static analysis without modifying source files.
+lint:
+	@$(RUN) ruff check src
+	@$(RUN) pyright
+
+# Execute all static quality gates.
+check: format-check lint
+
 # ============================================================
 # Platform maintenance
 # ============================================================
