@@ -35,6 +35,10 @@ PASSED=0
 FAILED=0
 WARNINGS=0
 
+ORANGE=$'\033[38;5;208m'
+BOLD=$'\033[1m'
+RESET=$'\033[0m'
+
 
 # ---------------------------------------------------------
 # Diagnostic reporting
@@ -245,8 +249,11 @@ check_container() {
 # Diagnostic execution
 # ---------------------------------------------------------
 
-printf '\nBURC Launchpad Preflight\n'
-printf '=====================\n'
+printf '\n%b🚀 BURC Launchpad Preflight%b\n' \
+    "${BOLD}${ORANGE}" "${RESET}"
+
+printf '%b==========================%b\n' \
+    "${ORANGE}" "${RESET}"
 
 check_git
 
@@ -290,5 +297,6 @@ if [[ "$FAILED" -gt 0 ]]; then
     exit 1
 fi
 
-printf '\nAll preflight checks passed.\n'
+printf '\n%bAll preflight checks passed. Ready for liftoff! 🚀%b\n' \
+    "${BOLD}${ORANGE}" "${RESET}"
 exit 0

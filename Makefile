@@ -21,10 +21,59 @@
 # ============================================================
 
 
-.DEFAULT_GOAL := preflight
+.DEFAULT_GOAL := help
 
-.PHONY: preflight update-platform
+.PHONY: help preflight setup format lint check \
+        build test run clean update-platform
 
+
+# ============================================================
+# Launchpad branding
+# ============================================================
+
+ORANGE := \033[38;5;208m
+BOLD   := \033[1m
+RESET  := \033[0m
+
+# ============================================================
+# Execution environment
+# ============================================================
+
+# Project commands execute inside the standardized Launchpad
+# environment, irrespective of where Make is invoked.
+#
+# Liftoff establishes the ROS and Python execution environment
+# before transferring control to the requested command.
+
+ifeq ($(LAUNCHPAD_ENV),development)
+    RUN := /usr/local/bin/liftoff
+    IN_CONTAINER := true
+else
+    RUN := docker compose exec -T dev /usr/local/bin/liftoff
+    IN_CONTAINER := false
+endif
+
+# ============================================================
+# Developer guidance
+# ============================================================
+
+help:
+	@printf '\n%b🚀 BURC Launchpad%b\n' "$(BOLD)$(ORANGE)" "$(RESET)"
+	@printf '%b=================%b\n' "$(ORANGE)" "$(RESET)"
+	@printf '\nGetting started:\n'
+	@printf '  make preflight        Verify environment readiness\n'
+	@printf '  make setup            Install project dependencies\n'
+	@printf '\nDevelopment:\n'
+	@printf '  make format           Automatically format source code\n'
+	@printf '  make lint             Identify code quality violations\n'
+	@printf '  make check            Execute static quality checks\n'
+	@printf '  make build            Build the ROS workspace\n'
+	@printf '  make test             Execute automated tests\n'
+	@printf '  make run              Start the robot application\n'
+	@printf '\nMaintenance:\n'
+	@printf '  make clean            Remove generated build artifacts\n'
+	@printf '  make update-platform  Upgrade Launchpad (host only)\n'
+	@printf '\n'
 
 # ============================================================
 # Environment diagnostics
@@ -39,6 +88,16 @@ preflight:
 	@bash scripts/preflight.sh
 
 
+# ============================================================
+# Environment provisioning
+# ============================================================
+
+setup:
+ifeq ($(IN_CONTAINER),false)
+	@docker compose up -d --build dev
+endif
+	@$(RUN) bash scripts/setup.sh
+	
 # ============================================================
 # Platform maintenance
 # ============================================================
