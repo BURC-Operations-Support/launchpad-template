@@ -130,15 +130,15 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # Publish the exact image that passed runtime validation.
-      # Architecture-specific staging tags are unique to this
-      # workflow execution.
+      # Keep staging tags stable across partial reruns so the manifest
+      # can reuse images from architecture jobs that already passed.
       - name: Publish validated architecture image
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           IMAGE: ${{ steps.image.outputs.name }}
           ARCH: ${{ matrix.arch }}
         run: |
-          TAG="build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${ARCH}"
+          TAG="build-${GITHUB_RUN_ID}-${ARCH}"
 
           docker tag \
             launchpad-runtime:validation \
@@ -188,7 +188,7 @@ jobs:
         env:
           IMAGE: ${{ steps.image.outputs.name }}
         run: |
-          BUILD="build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          BUILD="build-${GITHUB_RUN_ID}"
 
           docker buildx imagetools create \
             --tag "${IMAGE}:main" \

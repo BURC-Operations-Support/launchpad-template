@@ -19,7 +19,7 @@ setup(
     install_requires=["setuptools"],
     zip_safe=False,
     maintainer="Boston University Robotics Club",
-    maintainer_email="maintainer@example.com",
+    maintainer_email="burobotclub@gmail.com",
     description="BURC Launchpad example Python application",
     license="Apache-2.0",
     entry_points={

@@ -24,7 +24,7 @@
 .DEFAULT_GOAL := help
 
 .PHONY: help preflight setup format fix format-check \
-        lint analyze check build test run clean \
+        lint analyze check build test run sim run-hardware clean \
 		update-platform ci
 
 
