@@ -60,17 +60,31 @@ RUN uv venv \
     --system-site-packages \
     "${UV_PROJECT_ENVIRONMENT}"
 
-# Automatically source the ROS underlay and any previously
-# built workspace overlay in interactive Bash sessions.
+# Install standardized environment activation and container
+# startup infrastructure.
 #
-# The overlay is optional because a new project will not
-# contain an install directory before its first build.
+# Environment initialization is centralized to ensure
+# consistent behaviour across interactive terminals,
+# automated tests, CI pipelines, and production containers.
+COPY --chmod=755 \
+    ./scripts/launchpad-env.sh \
+    /usr/local/bin/launchpad-env.sh
+
+COPY --chmod=755 \
+    ./scripts/liftoff.sh \
+    /usr/local/bin/liftoff
+
+# Activate the standardized environment in interactive Bash
+# sessions, including VS Code integrated terminals.
+#
+# Docker exec processes do not inherit environment changes
+# made by the container entrypoint.
 RUN printf '%s\n' \
-    'source "/opt/ros/${ROS_DISTRO}/setup.bash"' \
-    'if [ -f /workspace/install/local_setup.bash ]; then' \
-    '    source /workspace/install/local_setup.bash' \
-    'fi' \
+    'source /usr/local/bin/launchpad-env.sh' \
     >> /etc/bash.bashrc
+
+# Establish the standardized container startup contract.
+ENTRYPOINT ["/usr/local/bin/liftoff"]
 
 # Project source is bind-mounted by Docker Compose.
 # Developers do not rebuild this image after source edits.
@@ -126,11 +140,12 @@ RUN rosdep update \
 
 
 
-# Compile and install the ROS workspace.
+# Activate the ROS underlay and project Python environment
+# before building the workspace.
 #
-# --merge-install creates one consolidated install tree,
-# simplifying transfer to the runtime image.
-RUN source "/opt/ros/${ROS_DISTRO}/setup.bash" \
+# Do not source an existing project overlay during a clean
+# workspace build.
+RUN source /usr/local/bin/launchpad-env.sh --underlay-only \
     && colcon build \
         --merge-install \
         --event-handlers console_direct+
@@ -197,10 +212,18 @@ COPY --from=builder \
     /workspace/install/ \
     /workspace/install/
 
-# Install the standardized container entrypoint.
+# Install standardized environment activation and container
+# startup infrastructure.
+#
+# The runtime stage does not inherit the development image,
+# but uses the same environment activation contract.
 COPY --chmod=755 \
-    ./scripts/launchpad-entrypoint.sh \
-    /usr/local/bin/launchpad-entrypoint
+    ./scripts/launchpad-env.sh \
+    /usr/local/bin/launchpad-env.sh
+
+COPY --chmod=755 \
+    ./scripts/liftoff.sh \
+    /usr/local/bin/liftoff
 
 # ------------------------------------------------------------
 # Container startup contract
@@ -217,7 +240,7 @@ COPY --chmod=755 \
 #
 # exec in the entrypoint script allows application processes
 # to receive container shutdown signals directly.
-ENTRYPOINT ["/usr/local/bin/launchpad-entrypoint"]
+ENTRYPOINT ["/usr/local/bin/liftoff"]
 
 # Neutral template default.
 # Individual projects should configure their application

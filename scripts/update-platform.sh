@@ -72,10 +72,8 @@ docker compose up \
 printf '\n[4/4] Verifying updated environment...\n'
 
 docker compose exec -T dev \
-    bash -c '
-        source "/opt/ros/${ROS_DISTRO}/setup.bash"
-        bash scripts/preflight.sh
-    '
+    /usr/local/bin/liftoff \
+    bash scripts/preflight.sh
 
 
 # ---------------------------------------------------------

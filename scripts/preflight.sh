@@ -98,9 +98,23 @@ check() {
 check_git() {
     section "Git configuration"
 
-    check_command git "Install Git on your host machine."
+    check_command git "Ensure Git is installed in the current environment."
 
     if ! command -v git >/dev/null 2>&1; then
+        return
+    fi
+
+    if [[ "${LAUNCHPAD_ENV:-}" == "development" ]]; then
+        if git config --get user.name >/dev/null 2>&1 \
+            && git config --get user.email >/dev/null 2>&1
+        then
+            pass "Git author identity is configured"
+        else
+            warn \
+                "Git author identity is not configured in the container" \
+                "Attach VS Code to the Dev Container or configure Git before committing."
+        fi
+
         return
     fi
 
