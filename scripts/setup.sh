@@ -46,7 +46,15 @@ uv sync \
 
 printf '\n[2/2] Resolving ROS dependencies...\n'
 
-rosdep update
+# Launchpad currently uses a root-based development container.
+# The rosdep cache is container-local, so the standard warning
+# about running rosdep update as root is expected.
+#
+# Restrict updates to the mandated ROS distribution.
+# Suppress irrelevant messages about skipped distributions
+# while preserving warnings, errors, and update progress.
+rosdep update --rosdistro "${ROS_DISTRO}" \
+    | sed '/^Skip distro /d'
 
 rosdep install \
     --from-paths /workspace/src \
