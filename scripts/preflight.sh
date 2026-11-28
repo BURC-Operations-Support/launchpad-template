@@ -34,6 +34,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 PASSED=0
 FAILED=0
 WARNINGS=0
+SKIPPED=0
 
 ORANGE=$'\033[38;5;208m'
 BOLD=$'\033[1m'
@@ -59,6 +60,11 @@ warn() {
     printf '[WARN] %s\n' "$1"
     printf '       Advice: %s\n' "$2"
     WARNINGS=$((WARNINGS + 1))
+}
+
+skip() {
+    printf '[SKIP] %s\n' "$1"
+    SKIPPED=$((SKIPPED + 1))
 }
 
 section() {
@@ -107,25 +113,31 @@ check_git() {
     if ! command -v git >/dev/null 2>&1; then
         return
     fi
-    
-    if [[ "${CI:-false}" == "true" ]]; then
-        printf '[SKIP] Git author identity is not required in CI.\n'
-    else
-        if [[ "${LAUNCHPAD_ENV:-}" == "development" ]]; then
-            if git config --get user.name >/dev/null 2>&1 \
-                && git config --get user.email >/dev/null 2>&1
-            then
-                pass "Git author identity is configured"
-            else
-                warn \
-                    "Git author identity is not configured in the container" \
-                    "Attach VS Code to the Dev Container or configure Git before committing."
-            fi
 
+    # Automated CI runners do not require a Git author
+    # identity because they do not create commits.
+    if [[ "${CI:-false}" == "true" ]]; then
+        skip "Git author identity is not required in CI."
         return
-        fi
     fi
 
+    # Git identity is recommended but not mandatory inside
+    # development containers.
+    if [[ "${LAUNCHPAD_ENV:-}" == "development" ]]; then
+        if git config --get user.name >/dev/null 2>&1 \
+            && git config --get user.email >/dev/null 2>&1
+        then
+            pass "Git author identity is configured"
+        else
+            warn \
+                "Git author identity is not configured in the container" \
+                "Attach VS Code to the Dev Container or configure Git before committing."
+        fi
+
+        return
+    fi
+
+    # Interactive host development requires a Git identity.
     check \
         "Git author name is configured" \
         "On your host, run: git config --global user.name \"Your Name\"" \
@@ -167,9 +179,16 @@ check_host() {
         "Restore compose.yaml or contact your project lead." \
         docker compose config --quiet
 
-    warn \
-        "Container toolchain has not been inspected" \
-        "Reopen the project in its Dev Container and run make preflight again."
+    # CI performs container provisioning after host preflight.
+    # Interactive developers should inspect their container
+    # environment separately.
+    if [[ "${CI:-false}" == "true" ]]; then
+        skip "Container toolchain inspection deferred until provisioning."
+    else
+        warn \
+            "Container toolchain has not been inspected" \
+            "Reopen the project in its Dev Container and run make preflight again."
+    fi
 }
 
 
@@ -232,6 +251,8 @@ check_container() {
 
     check_command pytest "$toolchain_fix"
 
+    check_command launchpad-pytest "$toolchain_fix"
+
 
     section "C/C++ development tools"
 
@@ -245,7 +266,23 @@ check_container() {
 
     check_command clang-format "$toolchain_fix"
 
+    check_command run-clang-tidy "$toolchain_fix"
+
     check_command gdb "$toolchain_fix"
+
+
+    section "CAN development infrastructure"
+
+    # Verify userspace tooling only. Physical and virtual
+    # CAN interface availability depends on the runtime
+    # kernel and the project's hardware configuration.
+    check_command ip "$toolchain_fix"
+
+    check_command candump "$toolchain_fix"
+
+    check_command cansend "$toolchain_fix"
+
+    check_command cangen "$toolchain_fix"
 }
 
 
@@ -295,6 +332,7 @@ printf '\n=====================\n'
 printf 'Passed:   %d\n' "$PASSED"
 printf 'Failed:   %d\n' "$FAILED"
 printf 'Warnings: %d\n' "$WARNINGS"
+printf 'Skipped:  %d\n' "$SKIPPED"
 
 if [[ "$FAILED" -gt 0 ]]; then
     printf '\nDevelopment environment requires attention.\n'
@@ -303,4 +341,5 @@ fi
 
 printf '\n%bAll preflight checks passed. Ready for liftoff! 🚀%b\n' \
     "${BOLD}${ORANGE}" "${RESET}"
+
 exit 0
