@@ -38,3 +38,38 @@ dependencies = []
 
 [tool.uv]
 package = false
+
+# ============================================================
+# Python code quality
+# ============================================================
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+src = ["src"]
+
+extend-exclude = [
+    "build",
+    "install",
+    "log",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # Pyflakes
+    "I",    # Import ordering
+    "B",    # flake8-bugbear
+    "UP",   # Python modernization
+    "SIM",  # Code simplification
+]
+
+ignore = [
+    "E501", # Line length is primarily managed by the formatter
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"

@@ -8,11 +8,7 @@ from robot_application.services.heartbeat import HeartbeatService
 
 
 class HeartbeatNode(Node):
-    def __init__(
-        self, 
-        service: HeartbeatService,
-        period: float = 1.0
-    ) -> None:
+    def __init__(self, service: HeartbeatService, period: float = 1.0) -> None:
         super().__init__("heartbeat")
 
         self._service = service
@@ -20,5 +16,5 @@ class HeartbeatNode(Node):
         self._timer = self.create_timer(period, self._heartbeat)
 
     def _heartbeat(self) -> None:
-        count = self.service.tick()
+        count = self._service.tick()
         self.get_logger().info(f"Heartbeat {count}")
