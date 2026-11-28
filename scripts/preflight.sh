@@ -107,19 +107,23 @@ check_git() {
     if ! command -v git >/dev/null 2>&1; then
         return
     fi
-
-    if [[ "${LAUNCHPAD_ENV:-}" == "development" ]]; then
-        if git config --get user.name >/dev/null 2>&1 \
-            && git config --get user.email >/dev/null 2>&1
-        then
-            pass "Git author identity is configured"
-        else
-            warn \
-                "Git author identity is not configured in the container" \
-                "Attach VS Code to the Dev Container or configure Git before committing."
-        fi
+    
+    if [[ "${CI:-false}" == "true" ]]; then
+        printf '[SKIP] Git author identity is not required in CI.\n'
+    else
+        if [[ "${LAUNCHPAD_ENV:-}" == "development" ]]; then
+            if git config --get user.name >/dev/null 2>&1 \
+                && git config --get user.email >/dev/null 2>&1
+            then
+                pass "Git author identity is configured"
+            else
+                warn \
+                    "Git author identity is not configured in the container" \
+                    "Attach VS Code to the Dev Container or configure Git before committing."
+            fi
 
         return
+        fi
     fi
 
     check \
