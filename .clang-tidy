@@ -1,0 +1,19 @@
+---
+Checks: >
+    -*,
+    clang-analyzer-*,
+    bugprone-*,
+    performance-*,
+    modernize-*,
+    readability-braces-around-statements,
+    readability-redundant-*,
+    readability-container-size-empty,
+    -modernize-use-trailing-return-type,
+    -bugprone-easily-swappable-parameters
+
+WarningsAsErrors: '*'
+
+HeaderFilterRegex: '^/workspace/src/.*'
+
+SystemHeaders: false
+FormatStyle: file
