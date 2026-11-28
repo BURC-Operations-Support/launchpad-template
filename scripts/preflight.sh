@@ -3,7 +3,7 @@
 # ============================================================
 # MODIFY WITH CAUTION!
 #
-# TITLE: BURC Launchpad Doctor
+# TITLE: BURC Launchpad Preflight
 # DESCRIPTION: Host and container environment diagnostics
 # AUTHOR: Cole H. Shaigec
 # DATE: November 2026
@@ -147,7 +147,7 @@ check_host() {
 
     warn \
         "Container toolchain has not been inspected" \
-        "Reopen the project in its Dev Container and run make doctor again."
+        "Reopen the project in its Dev Container and run make preflight again."
 }
 
 
@@ -231,7 +231,7 @@ check_container() {
 # Diagnostic execution
 # ---------------------------------------------------------
 
-printf '\nBURC Launchpad Doctor\n'
+printf '\nBURC Launchpad Preflight\n'
 printf '=====================\n'
 
 check_git
@@ -276,5 +276,5 @@ if [[ "$FAILED" -gt 0 ]]; then
     exit 1
 fi
 
-printf '\nAll required diagnostic checks passed.\n'
+printf '\nAll preflight checks passed.\n'
 exit 0

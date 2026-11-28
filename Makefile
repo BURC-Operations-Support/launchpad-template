@@ -21,9 +21,9 @@
 # ============================================================
 
 
-.DEFAULT_GOAL := doctor
+.DEFAULT_GOAL := preflight
 
-.PHONY: doctor update-platform
+.PHONY: preflight update-platform
 
 
 # ============================================================
@@ -35,8 +35,8 @@
 #
 # This operation is non-destructive and does not modify the
 # development environment.
-doctor:
-	@bash scripts/doctor.sh
+preflight:
+	@bash scripts/preflight.sh
 
 
 # ============================================================

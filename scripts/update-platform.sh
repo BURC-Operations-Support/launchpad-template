@@ -43,7 +43,7 @@ printf '\nBURC Launchpad Platform Update\n'
 printf '==============================\n'
 
 # Verify host prerequisites before modifying the environment.
-bash scripts/doctor.sh
+bash scripts/preflight.sh
 
 
 # ---------------------------------------------------------
@@ -74,7 +74,7 @@ printf '\n[4/4] Verifying updated environment...\n'
 docker compose exec -T dev \
     bash -c '
         source "/opt/ros/${ROS_DISTRO}/setup.bash"
-        bash scripts/doctor.sh
+        bash scripts/preflight.sh
     '
 
 

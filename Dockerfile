@@ -34,7 +34,7 @@ SHELL ["/bin/bash", "-c"]
 WORKDIR /workspace
 
 # Identify the Launchpad development environment to shared
-# infrastructure tooling, including the Makefile and doctor.
+# infrastructure tooling, including the Makefile and preflight.
 #
 # This allows tooling to distinguish container-side execution
 # from host-side execution without relying on Docker-specific
