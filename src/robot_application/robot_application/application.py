@@ -5,7 +5,8 @@ Coordinates application execution and manages the
 lifecycle of its constituent components.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from contextlib import ExitStack
 
 from rclpy.executors import Executor
 from rclpy.node import Node
@@ -18,7 +19,13 @@ class Application:
         self,
         nodes: Sequence[Node],
         executor: Executor,
+        cleanup_callbacks: Sequence[Callable[[], None]] = (),
     ) -> None:
+        self._resources: ExitStack = ExitStack()
+
+        for callback in cleanup_callbacks:
+            self._resources.callback(callback)
+
         self._nodes: tuple[Node, ...] = tuple(nodes)
         self._executor: Executor = executor
 
@@ -31,10 +38,11 @@ class Application:
         self._executor.spin()
 
     def shutdown(self) -> None:
-        """Release resources owned by the application."""
-
         try:
-            self._executor.shutdown()
+            try:
+                self._executor.shutdown()
+            finally:
+                for node in reversed(self._nodes):
+                    node.destroy_node()
         finally:
-            for node in reversed(self._nodes):
-                node.destroy_node()
+            self._resources.close()
