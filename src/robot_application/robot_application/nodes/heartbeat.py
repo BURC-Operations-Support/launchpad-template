@@ -16,5 +16,5 @@ class HeartbeatNode(Node):
         self._timer = self.create_timer(period, self._heartbeat)
 
     def _heartbeat(self) -> None:
-        count = self._service.tick()
+        count: int = self._service.tick()
         self.get_logger().info(f"Heartbeat {count}")

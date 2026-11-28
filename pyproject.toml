@@ -63,6 +63,7 @@ select = [
     "B",    # flake8-bugbear
     "UP",   # Python modernization
     "SIM",  # Code simplification
+    "ANN",  # Type annotations
 ]
 
 ignore = [

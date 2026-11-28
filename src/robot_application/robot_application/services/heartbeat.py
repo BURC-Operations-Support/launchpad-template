@@ -9,7 +9,7 @@ as needed.
 
 class HeartbeatService:
     def __init__(self) -> None:
-        self._counter = 0
+        self._counter: int = 0
 
     def tick(self) -> int:
         self._counter += 1
