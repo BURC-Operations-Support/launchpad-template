@@ -151,8 +151,16 @@ clean:
 # Application execution
 # ============================================================
 
-run:
-	@$(RUN) ros2 launch $(APP_PACKAGE) $(APP_LAUNCH)
+# Simulation is the safe default execution mode.
+run: sim
+
+# Execute against emulated external dependencies.
+sim:
+	@$(RUN) ros2 launch $(APP_PACKAGE) $(APP_LAUNCH) mode:=sim
+
+# Explicitly opt into physical hardware execution.
+run-hardware:
+	@$(RUN) ros2 launch $(APP_PACKAGE) $(APP_LAUNCH) mode:=hardware
 
 # ============================================================
 # Automated testing

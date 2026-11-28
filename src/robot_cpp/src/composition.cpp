@@ -1,5 +1,6 @@
 #include "robot_cpp/composition.hpp"
 
+#include <iostream>
 #include <memory>
 #include <rclcpp/executors/single_threaded_executor.hpp>
 #include <utility>
@@ -9,7 +10,9 @@
 
 namespace robot_cpp {
 
-Application compose() {
+Application compose(ExecutionMode mode) {
+    std::cout << "[INFO] Execution mode: " << (mode == ExecutionMode::SIM ? "sim" : "hardware")
+              << '\n';
     // Application services
     auto monitor = std::make_unique<services::HeartbeatMonitor>();
 

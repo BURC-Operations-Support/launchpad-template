@@ -1,20 +1,26 @@
-"""
-BURC Launchpad — System-Level Composition
-
-Defines the constituent ROS processes and their
-system-level runtime configuration.
-
-Individual processes construct their own internal
-dependencies through their respective composition roots.
-"""
+"""Launch the robot application with the selected execution mode."""
 
 from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
 def generate_launch_description() -> LaunchDescription:
+    mode = LaunchConfiguration("mode")
+
     return LaunchDescription(
         [
+            DeclareLaunchArgument(
+                "mode",
+                default_value="sim",
+                choices=["sim", "hardware"],
+                description="Robot execution mode",
+            ),
+            SetEnvironmentVariable(
+                name="LAUNCHPAD_MODE",
+                value=mode,
+            ),
             Node(
                 package="robot_application",
                 executable="heartbeat",
