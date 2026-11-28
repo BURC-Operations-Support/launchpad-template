@@ -155,6 +155,16 @@ run:
 	@$(RUN) ros2 launch $(APP_PACKAGE) $(APP_LAUNCH)
 
 # ============================================================
+# Automated testing
+# ============================================================
+
+# Execute Python and CMake-based package tests.
+# Physical hardware tests are excluded by default in pytest.
+test:
+	@$(RUN) launchpad-pytest -m "not hardware"
+	@$(RUN) bash scripts/cpp-test.sh
+
+# ============================================================
 # Platform maintenance
 # ============================================================
 
