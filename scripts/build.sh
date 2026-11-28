@@ -22,7 +22,7 @@ printf '\n%b🚀 BURC Launchpad Build%b\n' \
 printf '%b======================%b\n\n' \
     "${ORANGE}" "${RESET}"
 
-colcon build \
+/opt/venv/bin/python "$(command -v colcon)" build \
     --merge-install \
     --event-handlers console_direct+ \
     --cmake-args \

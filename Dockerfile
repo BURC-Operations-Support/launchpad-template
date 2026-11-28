@@ -52,7 +52,10 @@ ENV UV_PROJECT_ENVIRONMENT="/opt/venv" \
 # Create the project environment using ROS-compatible Python.
 #
 # --system-site-packages permits access to system-installed
-# ROS Python packages, including rclpy.
+# Python dependencies, including colcon and setuptools.
+#
+# ROS-specific Python packages are made available through
+# ROS underlay activation in launchpad-env.sh.
 #
 # Project dependencies remain managed by uv.
 RUN uv venv \
@@ -126,7 +129,7 @@ COPY ./src/ /workspace/src/
 # --ignore-src avoids installing packages built locally.
 #
 # Each dependency type is supplied with its own flag.
-RUN rosdep update \
+RUN rosdep update --rosdistro "${ROS_DISTRO}" \
     && rosdep install \
         --from-paths /workspace/src \
         --ignore-src \
@@ -143,12 +146,18 @@ RUN rosdep update \
 # Activate the ROS underlay and project Python environment
 # before building the workspace.
 #
-# Do not source an existing project overlay during a clean
-# workspace build.
+# Explicitly execute colcon using the project interpreter
+# to ensure installed Python executables can access
+# dependencies managed by uv.
+#
+# Production builds exclude automated test targets.
 RUN source /usr/local/bin/launchpad-env.sh --underlay-only \
-    && colcon build \
+    && /opt/venv/bin/python "$(command -v colcon)" build \
         --merge-install \
-        --event-handlers console_direct+
+        --event-handlers console_direct+ \
+        --cmake-args \
+            -DPython3_EXECUTABLE=/opt/venv/bin/python \
+            -DBUILD_TESTING=OFF
 
 
 # ------------------------------------------------------------
@@ -171,33 +180,22 @@ WORKDIR /workspace
 ENV VIRTUAL_ENV="/opt/venv" \
     PATH="/opt/venv/bin:${PATH}"
 
-# Install rosdep so runtime ROS dependencies can be resolved
-# independently of the development environment.
-#
-# This adds some image overhead but avoids copying build-only
-# packages from Launchpad.
-RUN apt-get update \
+# Resolve execution dependencies without permanently copying
+# application source code into the runtime image.
+RUN --mount=type=bind,source=src,target=/tmp/ros-src,readonly \
+    apt-get update \
     && apt-get install -y --no-install-recommends \
         python3-rosdep \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy ROS manifests for runtime dependency resolution.
-# The complete source tree is not retained in the final image.
-COPY ./src/ /tmp/ros-src/
-
-# Install execution dependencies only.
-#
-# Runtime images must not inherit build-only dependencies.
-# Read package manifests from the temporary source directory.
-RUN rosdep init \
-    && rosdep update \
+    && if [[ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]]; then \
+        rosdep init; \
+    fi \
+    && rosdep update --rosdistro "${ROS_DISTRO}" \
     && rosdep install \
         --from-paths /tmp/ros-src \
         --ignore-src \
         --rosdistro "${ROS_DISTRO}" \
         --dependency-types exec \
         -y \
-    && rm -rf /tmp/ros-src \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy the production Python environment from the builder.
