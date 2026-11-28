@@ -1,10 +1,11 @@
 # ============================================================
-# TITLE: BURC Launchpad Continuous Integration
+# TITLE: BURC Launchpad CI/CD
+# DESCRIPTION: Validate and deliver robot applications
 # AUTHOR: Cole H. Shaigec
 # MAINTAINERS: Boston University Robotics Club
 # ============================================================
 
-name: Continuous Integration
+name: Continuous Integration and Delivery
 
 on:
   push:
@@ -20,10 +21,15 @@ permissions:
   packages: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-cd-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+
+  # ----------------------------------------------------------
+  # Stage 1: Software quality gate
+  # ----------------------------------------------------------
+
   quality-gate:
     name: Software Quality Gate
     runs-on: ubuntu-latest
@@ -61,3 +67,138 @@ jobs:
       - name: Tear down development environment
         if: always()
         run: docker compose down --volumes --remove-orphans
+
+
+  # ----------------------------------------------------------
+  # Stage 2: Production builds and runtime validation
+  # ----------------------------------------------------------
+
+  production:
+    name: Production (${{ matrix.arch }})
+    needs: quality-gate
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      packages: write
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # GHCR requires lowercase repository names.
+      - name: Resolve production image name
+        id: image
+        shell: bash
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Build production image
+        run: |
+          docker build \
+            --target runtime \
+            --tag launchpad-runtime:validation \
+            .
+
+      - name: Execute production smoke tests
+        run: |
+          docker run --rm \
+            --mount "type=bind,source=$PWD/scripts/smoke-test.sh,target=/tmp/smoke-test.sh,readonly" \
+            launchpad-runtime:validation \
+            bash /tmp/smoke-test.sh
+
+      # Pull requests validate production images but do not
+      # publish them.
+      - name: Authenticate with GHCR
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Publish the exact image that passed runtime validation.
+      # Architecture-specific staging tags are unique to this
+      # workflow execution.
+      - name: Publish validated architecture image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          TAG="build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${ARCH}"
+
+          docker tag \
+            launchpad-runtime:validation \
+            "${IMAGE}:${TAG}"
+
+          docker push "${IMAGE}:${TAG}"
+
+
+  # ----------------------------------------------------------
+  # Stage 3: Publish multi-architecture production image
+  # ----------------------------------------------------------
+
+  publish:
+    name: Publish Production Image
+    needs: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Resolve production image name
+        id: image
+        shell: bash
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Authenticate with GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Publish a multi-architecture manifest referencing
+      # the previously validated architecture images.
+      #
+      # No application rebuild occurs at this stage.
+      - name: Publish production manifest
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          BUILD="build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          docker buildx imagetools create \
+            --tag "${IMAGE}:main" \
+            --tag "${IMAGE}:sha-${GITHUB_SHA}" \
+            "${IMAGE}:${BUILD}-amd64" \
+            "${IMAGE}:${BUILD}-arm64"
+
+      - name: Verify published manifest
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          docker buildx imagetools inspect \
+            "${IMAGE}:sha-${GITHUB_SHA}"
