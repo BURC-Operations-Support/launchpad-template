@@ -1,0 +1,63 @@
+# ============================================================
+# TITLE: BURC Launchpad Continuous Integration
+# AUTHOR: Cole H. Shaigec
+# MAINTAINERS: Boston University Robotics Club
+# ============================================================
+
+name: Continuous Integration
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-gate:
+    name: Software Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify host environment
+        run: make preflight
+
+      - name: Provision development environment
+        run: make setup
+
+      - name: Execute software quality gate
+        run: make ci
+
+      - name: Upload diagnostic artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launchpad-diagnostics
+          path: |
+            log/
+            build/**/test_results/
+            build/**/Testing/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Display container logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Tear down development environment
+        if: always()
+        run: docker compose down --volumes --remove-orphans
