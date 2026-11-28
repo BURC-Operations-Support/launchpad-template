@@ -36,6 +36,13 @@ BOLD   := \033[1m
 RESET  := \033[0m
 
 # ============================================================
+# Application configuration
+# ============================================================
+
+APP_PACKAGE := robot_bringup
+APP_LAUNCH  := bringup_launch.py
+
+# ============================================================
 # Execution environment
 # ============================================================
 
@@ -138,6 +145,13 @@ build:
 # Project source files and dependencies are preserved.
 clean:
 	@$(RUN) rm -rf build install log
+
+# ============================================================
+# Application execution
+# ============================================================
+
+run:
+	@$(RUN) ros2 launch $(APP_PACKAGE) $(APP_LAUNCH)
 
 # ============================================================
 # Platform maintenance
