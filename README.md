@@ -1,8 +1,47 @@
+![CI/CD](https://github.com/BURC-Operations-Support/launchpad-template/actions/workflows/ci.yaml/badge.svg)
+![ROS 2](https://img.shields.io/badge/ROS_2-Lyrical-blue)
+![Python](https://img.shields.io/badge/Python-3.14-blue)
+![C++](https://img.shields.io/badge/C%2B%2B-20-blue)
+![Architecture](https://img.shields.io/badge/Architecture-amd64%20%7C%20arm64-lightgrey)
 # BURC Launchpad
 
 Launchpad is the Boston University Robotics Club’s standard platform for developing, testing, and delivering robotics software. It gives each project the same containerized ROS 2 toolchain, Make commands, quality checks, and image publication workflow. The template includes a small Python and C++ application that exercises the path from source code to a runnable production image.
 
 Use the template to start a project with working build, test, and delivery infrastructure. Keep robot behavior in testable services, use ROS nodes to connect those services to the rest of the system, and select external dependencies at startup. The examples illustrate these conventions and assume familiarity with ROS 2 when extending the application.
+
+## Platform capabilities
+
+Launchpad provides a standardized robotics software development lifecycle, from repository creation to deployable production artifacts.
+
+| Capability | Platform provision |
+| --- | --- |
+| Development environment | Containerized ROS 2 Lyrical, Python 3.14 and C++20 toolchain |
+| Dependency management | Locked Python dependencies and ROS dependency resolution |
+| Developer tooling | Integrated formatting, linting, type checking, static analysis and debugging |
+| Application architecture | Composition roots, dependency injection and separation of ROS infrastructure from application logic |
+| Hardware-independent development | CAN transport abstraction, virtual transport and device emulation |
+| Automated testing | Python and C++ unit tests, integration tests and production smoke tests |
+| Continuous integration | Automated software quality gates through GitHub Actions |
+| Continuous delivery | Native AMD64 and ARM64 production builds and GHCR publication |
+| Production packaging | Multi-stage Docker images separating development tools from deployed applications |
+| Developer onboarding | Standardized Make commands, environment diagnostics and VS Code Dev Container integration |
+
+These capabilities are supplied through a common platform rather than independently implemented by each robotics project.
+
+## Design philosophy
+
+Robotics projects should spend their engineering effort on robot behavior, perception, planning, control and hardware integration rather than repeatedly constructing development environments and software delivery infrastructure.
+
+Launchpad is deliberately opinionated. It establishes common engineering conventions, reproducible environments and automated quality gates across BURC projects while allowing individual teams to implement robot-specific functionality.
+
+Its design prioritizes:
+
+- Reproducible development and production environments.
+- Consistent engineering practices across project teams.
+- Hardware-independent development and automated validation.
+- Low onboarding friction for inexperienced contributors.
+- Explicit dependency management and application composition.
+- Traceable, automated software delivery.
 
 ## Operating environments
 
