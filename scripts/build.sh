@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+
+# ============================================================
+# TITLE: BURC Launchpad Workspace Build
+# DESCRIPTION: Compile the project ROS 2 workspace
+# AUTHOR: Cole H. Shaigec
+# DATE: November 2026
+# MAINTAINERS: Boston University Robotics Club
+# ============================================================
+
+set -eo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+ORANGE=$'\033[38;5;208m'
+BOLD=$'\033[1m'
+RESET=$'\033[0m'
+
+printf '\n%b🚀 BURC Launchpad Build%b\n' \
+    "${BOLD}${ORANGE}" "${RESET}"
+
+printf '%b======================%b\n\n' \
+    "${ORANGE}" "${RESET}"
+
+colcon build \
+    --merge-install \
+    --event-handlers console_direct+ \
+    --cmake-args \
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+        -DPython3_EXECUTABLE=/opt/venv/bin/python \
+        -DBUILD_TESTING=ON
+
+printf '\n%bBuild complete. Ready for liftoff! 🚀%b\n' \
+    "${BOLD}${ORANGE}" "${RESET}"

@@ -2,7 +2,7 @@
 <package format="3">
     <name>robot_application</name>
     <version>0.1.0</version>
-    <description>BURC Launchpad example ROS 2 application</description>
+    <description>BURC Launchpad example Python application</description>
 
     <maintainer email="burobotclub@gmail.com">
         Boston University Robotics Club
@@ -10,19 +10,10 @@
 
     <license>Apache-2.0</license>
 
-    <!-- Build infrastructure -->
-    <buildtool_depend>ament_cmake</buildtool_depend>
-    <buildtool_depend>ament_cmake_python</buildtool_depend>
-
-    <!-- ROS client libraries -->
-    <depend>rclcpp</depend>
-    <depend>rclpy</depend>
-    <depend>std_msgs</depend>
-
-    <!-- Testing infrastructure -->
-    <test_depend>ament_cmake_gtest</test_depend>
+    <exec_depend>rclpy</exec_depend>
+    <exec_depend>std_msgs</exec_depend>
 
     <export>
-        <build_type>ament_cmake</build_type>
+        <build_type>ament_python</build_type>
     </export>
 </package>

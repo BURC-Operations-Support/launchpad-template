@@ -127,6 +127,19 @@ lint:
 check: format-check lint
 
 # ============================================================
+# Workspace compilation
+# ============================================================
+
+# Compile and install all ROS 2 workspace packages.
+build:
+	@$(RUN) bash scripts/build.sh
+
+# Remove generated workspace artifacts.
+# Project source files and dependencies are preserved.
+clean:
+	@$(RUN) rm -rf build install log
+
+# ============================================================
 # Platform maintenance
 # ============================================================
 
