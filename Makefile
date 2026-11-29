@@ -23,7 +23,7 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help preflight setup format fix format-check \
+.PHONY: help liftoff preflight setup format fix format-check \
         lint analyze check build test run sim run-hardware clean \
 		update-platform ci
 
@@ -78,6 +78,7 @@ help:
 	@printf '\n%b🚀 BURC Launchpad%b\n' "$(BOLD)$(ORANGE)" "$(RESET)"
 	@printf '%b=================%b\n' "$(ORANGE)" "$(RESET)"
 	@printf '\nGetting started:\n'
+	@printf '  make liftoff PROJECT=<id>  Initialize a new project on the host\n'
 	@printf '  make preflight        Verify environment readiness\n'
 	@printf '  make setup            Install project dependencies\n'
 	@printf '\nDevelopment:\n'
@@ -94,6 +95,22 @@ help:
 	@printf '  make update-platform  Upgrade Launchpad (host only)\n'
 	@printf '  make ci		 	     Run continuous integration workflow\n'
 	@printf '\n'
+
+# ============================================================
+# One-time project initialization
+# ============================================================
+
+# Pass literal Make arguments through the environment to the host initializer.
+override PROJECT := $(value PROJECT)
+override DISPLAY_NAME := $(value DISPLAY_NAME)
+override DRY_RUN := $(value DRY_RUN)
+
+liftoff: export PROJECT := $(PROJECT)
+liftoff: export DISPLAY_NAME := $(DISPLAY_NAME)
+liftoff: export DRY_RUN := $(DRY_RUN)
+
+liftoff:
+	@python3 scripts/initialize_project.py
 
 # ============================================================
 # Environment diagnostics

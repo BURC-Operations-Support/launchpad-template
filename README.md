@@ -52,7 +52,7 @@ Its design prioritizes:
 | Automated validation | GitHub Actions uses Linux runners for the software gate and native Linux `amd64` and `arm64` runners for production builds and smoke tests. |
 | Physical CAN | The SocketCAN adapter requires a Linux kernel and a configured CAN interface visible to the application process. A passing container preflight or simulation does not establish physical hardware compatibility. |
 
-Install Git, Bash, Make, and Docker with the `docker compose` plugin on your host. Start Docker and ensure your user can access its daemon. Configure a Git author name and email before running host preflight. You also need network access to pull images and resolve dependencies. Authenticate to GitHub Container Registry (GHCR) if an image requires credentials. VS Code with the Dev Containers extension is optional. The ROS, Python, and C++ toolchains are supplied inside the development environment.
+Install Git, Bash, Make, Python 3.9 or newer, and Docker with the `docker compose` plugin on your host. Start Docker and ensure your user can access its daemon. Configure a Git author name and email before running host preflight. You also need network access to pull images and resolve dependencies. Authenticate to GitHub Container Registry (GHCR) if an image requires credentials. VS Code with the Dev Containers extension is optional. The ROS, Python, and C++ toolchains are supplied inside the development environment.
 
 ## Quickstart
 
@@ -62,8 +62,13 @@ Install Git, Bash, Make, and Docker with the `docker compose` plugin on your hos
    ```sh
    git clone https://github.com/YOUR-ORG/YOUR-ROBOT.git
    cd YOUR-ROBOT
+   make liftoff PROJECT=arctos
    make preflight
    ```
+
+   Choose your own lowercase project identifier. For example, `PROJECT=arctos` defaults to the display name **Arctos**. Add `DISPLAY_NAME="ARCTOS"` to override it or `DRY_RUN=1` to preview the changes. Use lowercase letters, digits, and single underscores between groups, starting with a letter. Python keywords and the template prefix `robot` are reserved.
+
+   Liftoff requires a clean Git working tree and runs once per project. It renames the template packages and updates project metadata using host Python and Git. Review the resulting changes and include the `.launchpad-project.json` record in your project commit. Setup provisions the container, and simulation runs the application after it is built.
 
    Follow any `[FAIL]` remediation and rerun preflight. The host warning that the container toolchain has yet to be inspected is expected before provisioning.
 3. In the same host terminal, build and start the Compose development service, install dependencies, and compile the workspace.
@@ -92,11 +97,12 @@ Compose mounts the checkout at `/workspace` and persists `/opt/venv` in the `pyt
 
 ## Make command reference
 
-Run these commands from the repository root. On the host, project recipes use `docker compose exec -T dev` and require a running `dev` service unless the target starts it. Inside the Dev Container, they invoke the same `liftoff` wrapper directly. The wrapper sources the ROS underlay, activates the project virtual environment, and sources the installed ROS overlay when present.
+Run these commands from the repository root. On the host, container-backed recipes use `docker compose exec -T dev` and require a running `dev` service unless the target starts it. Inside the Dev Container, they invoke the same `liftoff` wrapper directly. The wrapper sources the ROS underlay, activates the project virtual environment, and sources the installed ROS overlay when present.
 
 | Command | Behavior |
 | --- | --- |
 | `make` or `make help` | Print the built-in command summary. |
+| `make liftoff PROJECT=<id>` | Initialize a clean template checkout on the host. `DISPLAY_NAME` customizes the display name and `DRY_RUN=1` previews changes. |
 | `make preflight` | Check Git and host Docker readiness or inspect ROS, Python, C++, and CAN userspace tooling in the Dev Container. Failures return a nonzero status. |
 | `make setup` | On the host, build and start `dev` with Compose. Synchronize locked Python dependencies and update and install ROS dependencies in the container. Workspace compilation is a separate step. |
 | `make format` | Apply Ruff formatting to Python and clang-format to C/C++ files under `src/`. Ruff scans `src/`, `scripts/`, and `tests/`. |
