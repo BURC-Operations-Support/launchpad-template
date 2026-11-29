@@ -76,6 +76,8 @@ jobs:
   production:
     name: Production (${{ matrix.arch }})
     needs: quality-gate
+    if: ${{ needs.quality-gate.result == 'success' }}
+    
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
 
@@ -139,24 +141,24 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           TAG="build-${GITHUB_RUN_ID}-${ARCH}"
-      
+
           docker tag \
             launchpad-runtime:validation \
             "${IMAGE}:${TAG}"
-      
+
           # Retry transient registry failures, including potential
           # races during initial package creation.
           for attempt in 1 2 3; do
             if docker push "${IMAGE}:${TAG}"; then
               exit 0
             fi
-      
+
             if [[ "$attempt" -lt 3 ]]; then
               echo "[WARN] Registry push failed. Retrying..."
               sleep $((attempt * 10))
             fi
           done
-      
+
           echo "[FAIL] Registry publication failed after three attempts."
           exit 1
 
