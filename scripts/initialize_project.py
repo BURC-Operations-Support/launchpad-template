@@ -7,6 +7,7 @@ import keyword
 import os
 import re
 import shlex
+import string
 import subprocess
 import sys
 import unicodedata
@@ -15,49 +16,107 @@ from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
 PACKAGES = ("robot_application", "robot_cpp", "robot_bringup", "robot_description")
-PACKAGE_TOKEN = re.compile(r"\b(?:" + "|".join(PACKAGES) + r")\b")
+PACKAGE_NAME = "(?:" + "|".join(PACKAGES) + ")"
+PACKAGE_TOKEN = re.compile(rf"\b{PACKAGE_NAME}\b")
+ASSET_REFERENCE = re.compile(
+    r"(?P<prefix>"
+    r"package://|"
+    r"\$\(\s*(?:find|find-pkg-share|find-pkg-prefix)\s+|"
+    r"\b(?:package|package_name|pkg)\s*[\x22']?\s*[:=]\s*[\x22']?|"
+    r"<package>\s*|"
+    r"<robot\s+name\s*=\s*[\x22']"
+    r")(?P<package>" + PACKAGE_NAME + r")\b|"
+    r"\b(?P<interface>" + PACKAGE_NAME + r")(?=/(?:msg/|srv/|action/)?[A-Z]\w*)"
+)
 MARKER = Path(".launchpad-project.json")
 DEFAULT_ICON = "🚀"
-PROJECT_ICON_HEADINGS = {
+PROJECT_HEADINGS = {
     Path("Makefile"): (
-        (r"\n%b%s BURC Launchpad%b\n", '"$(BOLD)$(ORANGE)" '),
-        (r"\n%s BURC Launchpad Application (simulation)\n", ""),
-        (r"\n%s BURC Launchpad Application (hardware)\n", ""),
-        (r"\n%s BURC Launchpad Tests\n", ""),
+        (r"\n%b%s Command Reference%b\n", '"$(BOLD)$(ORANGE)" '),
+        (r"\n%b%s Application (simulation)%b\n", '"$(BOLD)$(ORANGE)" '),
+        (r"\n%b%s Application (hardware)%b\n", '"$(BOLD)$(ORANGE)" '),
+        (r"\n%b%s Tests%b\n", '"$(BOLD)$(ORANGE)" '),
     ),
-    Path("scripts/build.sh"): (
-        (r"\n%b%s BURC Launchpad Build%b\n", '"${BOLD}${ORANGE}" '),
-        (r"\n%bBuild complete. Ready for liftoff! %s%b\n", '"${BOLD}${ORANGE}" '),
-    ),
-    Path("scripts/cpp-lint.sh"): ((r"\n%s BURC Launchpad C/C++ Static Analysis\n", ""),),
-    Path("scripts/cpp-test.sh"): ((r"\n%s BURC Launchpad C/C++ Tests\n", ""),),
-    Path("scripts/smoke-test.sh"): ((r"\n%s BURC Launchpad Production Smoke Test\n", ""),),
+    Path("scripts/build.sh"): ((r"\n%b%s Build%b\n", '"${BOLD}${ORANGE}" '),),
+    Path("scripts/cpp-lint.sh"): ((r"\n\033[1;38;5;208m%s C/C++ Static Analysis\033[0m\n", ""),),
+    Path("scripts/cpp-test.sh"): ((r"\n\033[1;38;5;208m%s C/C++ Tests\033[0m\n", ""),),
+    Path("scripts/smoke-test.sh"): ((r"\n\033[1;38;5;208m%s Production Smoke Test\033[0m\n", ""),),
 }
+PROJECT_TITLES = (
+    ("Makefile", "BURC Launchpad — Project Makefile", "Project Makefile"),
+    ("Makefile", "BURC Launchpad Template Makefile", "Contributor commands"),
+    ("Dockerfile", "BURC Launchpad Template", "Container build"),
+    ("pyproject.toml", "BURC Launchpad Template pyproject.toml", "Python project configuration"),
+    (".dockerignore", "BURC Launchpad Template — .dockerignore", "Docker build context exclusions"),
+    (".gitignore", "BURC Launchpad Template — .gitignore", "Git ignore rules"),
+    (
+        "src/robot_bringup/package.xml",
+        "BURC Launchpad Bringup Package Manifest",
+        "Bringup manifest",
+    ),
+    ("src/robot_cpp/package.xml", "BURC Launchpad C++ Package Manifest", "C++ manifest"),
+    (
+        "src/robot_description/CMakeLists.txt",
+        "BURC Launchpad Robot Description",
+        "Robot description package",
+    ),
+    (
+        "src/robot_application/robot_application/__main__.py",
+        "BURC Launchpad — Application Entry Point",
+        "Application entry point",
+    ),
+    (
+        "src/robot_application/robot_application/application.py",
+        "BURC Launchpad — Application",
+        "Application",
+    ),
+)
+LIFTOFF_HELP = r"""	@printf '  make liftoff          Initialize a clean template checkout on the host\n'
+	@printf '    PROJECT=<id> is required. DISPLAY_NAME overrides the generated name.\n'
+	@printf '    ICON sets the project icon (default: 🚀).\n'
+	@printf '    DRY_RUN=1 previews changes. DRY_RUN=0 (default) applies them.\n'
+	@printf '    make liftoff PROJECT=arctos\n'
+	@printf '    make liftoff PROJECT=arctos DISPLAY_NAME="ARCTOS" DRY_RUN=1\n'
+	@printf '    make liftoff PROJECT=arctos DISPLAY_NAME="ARCTOS" ICON="🦾"\n'
+"""
 ROOT_FILES = {
+    Path("Dockerfile"),
     Path("Makefile"),
     Path("README.md"),
+    Path("docs/launchpad.md"),
+    Path("docs/starter-application.md"),
     Path("pyproject.toml"),
     Path("pyrightconfig.json"),
     Path("scripts/smoke-test.sh"),
 }
 PACKAGE_TEXT = {
+    ".action",
     ".cfg",
-    ".cpp",
-    ".hpp",
-    ".md",
-    ".py",
+    ".config",
+    ".dae",
+    ".gltf",
+    ".idl",
+    ".ini",
+    ".json",
+    ".launch",
+    ".msg",
+    ".rviz",
     ".sdf",
+    ".srv",
     ".srdf",
+    ".toml",
     ".txt",
     ".urdf",
     ".xacro",
+    ".world",
     ".xml",
     ".yaml",
     ".yml",
 }
+SOURCE_TEXT = {".c", ".cc", ".cmake", ".cpp", ".cxx", ".h", ".hpp", ".md", ".py"}
+STARTER_TEST = Path("tests/integration/test_motor_emulation.py")
 METADATA_FILES = {
     Path(".devcontainer/devcontainer.json"),
-    Path("Dockerfile"),
     Path("compose.yaml"),
     Path("uv.lock"),
 }
@@ -70,6 +129,40 @@ REQUIRED_PACKAGE_METADATA[Path("src/robot_bringup/package.xml")] += (
 )
 REQUIRED_PACKAGE_METADATA[Path("src/robot_application/setup.py")] = (
     'PACKAGE_NAME = "robot_application"',
+    "heartbeat = robot_application.__main__:main",
+)
+REQUIRED_PACKAGE_METADATA.update(
+    {
+        Path("Makefile"): ("APP_PACKAGE := robot_bringup\n",),
+        Path("Dockerfile"): (
+            '"robot_application", "heartbeat"',
+            '"robot_bringup", "bringup_launch.py"',
+        ),
+        Path("pyproject.toml"): ('"src/robot_application"',),
+        Path("pyrightconfig.json"): ('"src/robot_application"',),
+        Path("src/robot_application/setup.cfg"): (
+            "script_dir=$base/lib/robot_application",
+            "install_scripts=$base/lib/robot_application",
+        ),
+        Path("src/robot_bringup/launch/bringup_launch.py"): (
+            'package="robot_application"',
+            'package="robot_cpp"',
+        ),
+        Path("src/robot_bringup/CMakeLists.txt"): ("project(robot_bringup LANGUAGES NONE)",),
+        Path("src/robot_cpp/CMakeLists.txt"): ("project(robot_cpp LANGUAGES CXX)",),
+        Path("src/robot_description/CMakeLists.txt"): (
+            "project(robot_description LANGUAGES NONE)",
+        ),
+        Path("src/robot_cpp/include/robot_cpp/application.hpp"): ("namespace robot_cpp",),
+        Path("src/robot_application/robot_application/__main__.py"): (
+            "from robot_application.application import Application",
+        ),
+        Path("scripts/smoke-test.sh"): (
+            "import robot_application",
+            "ros2 launch robot_bringup bringup_launch.py mode:=sim",
+        ),
+        STARTER_TEST: ("from robot_application.adapters.motor import MotorDriver",),
+    }
 )
 REQUIRED_FILES = (
     ROOT_FILES
@@ -78,7 +171,6 @@ REQUIRED_FILES = (
     | {
         Path("src/robot_application/resource/robot_application"),
         Path("src/robot_application/robot_application/__init__.py"),
-        Path("src/robot_cpp/include/robot_cpp/application.hpp"),
     }
 )
 
@@ -88,6 +180,7 @@ class Change:
     source: Path
     destination: Path
     updated: bytes | None
+    details: list[str]
 
 
 @dataclass(frozen=True)
@@ -95,6 +188,8 @@ class MetadataRule:
     old: str
     new: str
     required: bool = True
+    expected_count: int = 1
+    replace_file: bool = False
 
 
 def project_values(project: str, display: str) -> tuple[str, str]:
@@ -139,32 +234,69 @@ def git(root: Path, *args: str) -> bytes:
     return result.stdout
 
 
+def markdown_text(value: str) -> str:
+    return "".join(f"&#{ord(char)};" if char in string.punctuation else char for char in value)
+
+
+def project_readme(display: str, icon: str) -> str:
+    return f"""# {markdown_text(icon)} {markdown_text(display)}
+
+A Boston University Robotics Club (BURC) robotics project, powered by BURC Launchpad.
+
+## Project overview
+
+- **Purpose and scope** — Describe the robot, its users, and what the team plans to build.
+- **Subsystems and deployment** — Record the planned hardware, software responsibilities, and deployment environment.
+
+## Contributor quickstart
+
+Clone this project repository and open its root. Install the host prerequisites in the
+[Launchpad developer reference](docs/launchpad.md), then run:
+
+```sh
+make preflight
+make setup
+make build
+make sim
+```
+
+Use `make help` for the command reference and `make ci` to run the software checks
+before opening a pull request. Follow the developer reference to attach VS Code to
+the development container.
+
+## Current implementation
+
+The [starter application](docs/starter-application.md) is a replaceable demonstration
+of ROS 2 heartbeat communication and virtual motor emulation. Robot hardware is
+unconfigured, model directories are empty, and bringup does not start a physics simulator.
+
+## Maintainers
+
+Boston University Robotics Club · burobotclub@gmail.com.
+Record the project lead and subsystem owners here as the team assigns them.
+"""
+
+
 def metadata_rules(project: str, display: str, icon: str) -> dict[Path, list[MetadataRule]]:
     quoted = json.dumps(display, ensure_ascii=False)
-    description = json.dumps(f"ROS 2 workspace for {display}", ensure_ascii=False)
     distribution = project.replace("_", "-")
-    xml_name = xml_escape(display)
-    markdown = "".join(
-        f"&#{ord(char)};" if char in r"""!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~""" else char
-        for char in display
-    )
+    docker_title = display.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
     rules = {
         Path(".devcontainer/devcontainer.json"): [
-            MetadataRule('"name": "BURC Launchpad"', f'"name": {quoted}', required=False)
+            MetadataRule('"name": "BURC Launchpad"', f'"name": {quoted}')
         ],
         Path("Dockerfile"): [
             MetadataRule(
-                "WORKDIR /workspace\n",
-                f'WORKDIR /workspace\n\nLABEL org.opencontainers.image.title="{project}"\n',
-                required=False,
+                'LABEL org.opencontainers.image.title="BURC Launchpad"',
+                f'LABEL org.opencontainers.image.title="{docker_title}"',
+                expected_count=2,
             ),
         ],
-        Path("compose.yaml"): [MetadataRule("services:\n", f'name: "{project}"\n\nservices:\n')],
         Path("pyproject.toml"): [
             MetadataRule('name = "burc-launchpad-template"', f'name = "{distribution}"'),
             MetadataRule(
                 'description = "Standardized ROS2 project template for BURC"',
-                f"description = {description}",
+                "description = " + json.dumps(f"ROS 2 workspace for {display}", ensure_ascii=False),
                 required=False,
             ),
         ],
@@ -172,16 +304,18 @@ def metadata_rules(project: str, display: str, icon: str) -> dict[Path, list[Met
             MetadataRule('name = "burc-launchpad-template"', f'name = "{distribution}"')
         ],
         Path("README.md"): [
+            MetadataRule("# BURC Launchpad\n", project_readme(display, icon), replace_file=True),
+        ],
+        Path("docs/launchpad.md"): [
             MetadataRule(
-                "![CI/CD](https://github.com/BURC-Operations-Support/launchpad-template/actions/workflows/ci.yaml/badge.svg)\n",
-                "",
+                "launchpad-runtime:local",
+                f"{project}-runtime:local",
                 required=False,
+                expected_count=2,
             ),
-            MetadataRule("# BURC Launchpad\n", f"# {markdown}\n", required=False),
-            MetadataRule("launchpad-runtime:local", f"{project}-runtime:local", required=False),
         ],
         Path("src/robot_description/README.md"): [
-            MetadataRule("# Robot Description", f"# {markdown} Robot Description", required=False)
+            MetadataRule("# Robot Description", f"# {markdown_text(display)} Robot Description")
         ],
         Path("src/robot_application/setup.py"): [
             MetadataRule(
@@ -191,33 +325,43 @@ def metadata_rules(project: str, display: str, icon: str) -> dict[Path, list[Met
             )
         ],
     }
-    # Only replace the literal printf icon operand in project command files.
-    # Make expands dollar signs before handing its recipes to the shell.
-    for path, headings in PROJECT_ICON_HEADINGS.items():
-        operand = shlex.quote(icon)
-        if path == Path("Makefile"):
-            operand = operand.replace("$", "$$")
+    brand = shlex.quote(f"{icon} {display}")
+    for path, headings in PROJECT_HEADINGS.items():
+        operand = brand.replace("$", "$$") if path == Path("Makefile") else brand
         for heading, leading_arguments in headings:
             prefix = f"printf '{heading}' {leading_arguments}"
-            rules.setdefault(path, []).append(
-                MetadataRule(f"{prefix}'{DEFAULT_ICON}'", f"{prefix}{operand}", required=False)
-            )
+            old = f"{prefix}'{DEFAULT_ICON} BURC Launchpad'"
+            new = f"{prefix}{operand}"
+            if "Command Reference" in heading:
+                old += ' "$(RESET)"'
+                new += " \"$(RESET)\"\n\t@printf 'Powered by BURC Launchpad\\n'"
+            rules.setdefault(path, []).append(MetadataRule(old, new))
+    rules[Path("Makefile")].append(
+        MetadataRule(
+            LIFTOFF_HELP,
+            "\t@printf '  make liftoff          One-time template initializer (already complete)\\n'\n",
+        )
+    )
 
-    for package, old, new in (
-        (
-            "robot_application",
-            "BURC Launchpad example Python application",
-            f"{xml_name} Python application",
-        ),
-        ("robot_cpp", "BURC Launchpad example C++ application", f"{xml_name} C++ application"),
-        ("robot_bringup", "BURC Launchpad system bringup", f"{xml_name} system bringup"),
+    for package, old, description in (
+        ("robot_application", "BURC Launchpad example Python application", "Python application"),
+        ("robot_cpp", "BURC Launchpad example C++ application", "C++ application"),
+        ("robot_bringup", "BURC Launchpad system bringup", "system bringup"),
         (
             "robot_description",
-            "Robot description and model assets for a BURC Launchpad project.",
-            f"Robot description and model assets for {xml_name}.",
+            "Scaffolding for robot descriptions and model assets in BURC Launchpad.",
+            "scaffolding for robot descriptions and model assets.",
         ),
     ):
-        rules[Path("src", package, "package.xml")] = [MetadataRule(old, new, required=False)]
+        rules[Path("src", package, "package.xml")] = [
+            MetadataRule(old, f"{xml_escape(display)} {description}", required=False)
+        ]
+
+    # These titles describe project-owned files. Their original author credits remain.
+    for file, old, title in PROJECT_TITLES:
+        rules.setdefault(Path(file), []).append(
+            MetadataRule(old, f"{project} — {title}", required=False)
+        )
     return rules
 
 
@@ -227,41 +371,97 @@ def plan_content(
     names: dict[str, str],
     rules: list[MetadataRule],
     in_package: bool,
-) -> bytes | None:
+    warnings: list[str],
+) -> tuple[bytes | None, list[str]]:
     required_text = source in REQUIRED_FILES or any(rule.required for rule in rules)
-    if in_package and not required_text and source.suffix.lower() not in PACKAGE_TEXT:
-        return None
-
+    suffix = source.suffix.lower()
+    supported = required_text or not in_package or suffix in PACKAGE_TEXT | SOURCE_TEXT
     original = file.read_bytes()
     try:
         content = original.decode("utf-8")
     except UnicodeDecodeError:
         content = None
-    if content is None or "\0" in content:
+    if content is None or "\0" in content or not supported:
         if required_text:
             raise ValueError(f"Expected UTF-8 template text: {source}")
-        return None
+        references = sorted(name for name in names if name.encode() in original)
+        if references:
+            warnings.append(
+                f"{source}: kept unsupported or non-text content unchanged "
+                f"(possible references: {', '.join(references)}). Review manually."
+            )
+        return None, []
 
     for expected in REQUIRED_PACKAGE_METADATA.get(source, ()):
-        if expected not in content:
-            raise ValueError(f"Expected template metadata is missing in {source}: {expected!r}")
+        if not re.search(re.escape(expected) + (r"\b" if expected[-1].isalnum() else ""), content):
+            raise ValueError(
+                f"Expected template metadata is missing in {source}: {expected.rstrip()!r}"
+            )
 
-    # Package tokens are replaced once, before inserting user-provided metadata.
-    updated = PACKAGE_TOKEN.sub(lambda match: names[match[0]], content)
+    # Report references before inserting user-provided branding or renamed tokens.
+    # Asset settings can also contain ROS topic and parameter names such as
+    # robot_description, so only rewrite recognized reference forms in those files.
+    if in_package and not required_text and suffix not in SOURCE_TEXT:
+        references = list(ASSET_REFERENCE.finditer(content))
+        replaced_spans = {
+            match.span("package" if match["package"] else "interface") for match in references
+        }
+        unresolved = sorted(
+            {
+                match[0]
+                for match in PACKAGE_TOKEN.finditer(content)
+                if match.span() not in replaced_spans
+            }
+        )
+        if unresolved:
+            warnings.append(
+                f"{source}: kept unrecognized package-name occurrences "
+                f"({', '.join(unresolved)}). Check whether they are package references."
+            )
+        updated, count = ASSET_REFERENCE.subn(
+            lambda match: (match["prefix"] or "") + names[match["package"] or match["interface"]],
+            content,
+        )
+    else:
+        updated, count = PACKAGE_TOKEN.subn(lambda match: names[match[0]], content)
+    details = [f"rename {count} package reference(s)"] if count else []
+
+    replacements = {}
     for rule in rules:
-        if rule.required and rule.old not in updated:
-            raise ValueError(f"Expected template metadata is missing in {source}: {rule.old!r}")
-        updated = updated.replace(rule.old, rule.new)
-    return updated.encode("utf-8") if updated != content else None
+        count = updated.count(rule.old)
+        anchor = rule.old.splitlines()[0].strip()
+        if count != rule.expected_count:
+            if rule.required:
+                raise ValueError(
+                    f"Expected template metadata is missing or ambiguous in {source}: "
+                    f"{anchor!r} (expected {rule.expected_count}, found {count})"
+                )
+            warnings.append(
+                f"{source}: skipped optional transformation {anchor!r} "
+                f"(expected {rule.expected_count}, found {count})."
+            )
+            continue
+        if rule.replace_file:
+            return rule.new.encode("utf-8"), ["replace template onboarding with the project README"]
+        replacements[rule.old] = rule.new
+        details.append(f"customize {anchor!r}")
+    if replacements:
+        # Apply rules to the template text only, even when a display name looks like an anchor.
+        pattern = "|".join(re.escape(anchor) for anchor in replacements)
+        updated = re.sub(pattern, lambda match: replacements[match[0]], updated)
+    return (updated.encode("utf-8") if updated != content else None), details
 
 
-def plan(root: Path, project: str, display: str, icon: str) -> list[Change]:
+def plan(root: Path, project: str, display: str, icon: str) -> tuple[list[Change], list[str]]:
     if git(root, "rev-parse", "--show-prefix").strip():
         raise ValueError("Run Liftoff from the root of the template checkout.")
     marker = root / MARKER
     if os.path.lexists(marker):
         if not marker.is_symlink() and marker.is_file() and marker.stat().st_size == 0:
-            raise ValueError(f"Initialization is in progress or interrupted ({MARKER}).")
+            raise ValueError(
+                f"Initialization is in progress or interrupted ({MARKER}). "
+                "See the template README for manual Git recovery (git show HEAD:README.md)."
+            )
         raise ValueError(f"This checkout is already initialized ({MARKER}).")
     if git(root, "status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none"):
         raise ValueError("Liftoff requires a clean Git working tree, including untracked files.")
@@ -273,6 +473,13 @@ def plan(root: Path, project: str, display: str, icon: str) -> list[Change]:
     rules = metadata_rules(project, display, icon)
     if missing := REQUIRED_FILES - tracked:
         raise ValueError(f"Expected tracked template file is missing: {min(missing)}")
+    if (
+        missing_required := {
+            path for path, file_rules in rules.items() if any(rule.required for rule in file_rules)
+        }
+        - tracked
+    ):
+        raise ValueError(f"Expected tracked template file is missing: {min(missing_required)}")
 
     names = {package: project + package.removeprefix("robot") for package in PACKAGES}
     if (root / "src").is_symlink() or not (root / "src").is_dir():
@@ -286,27 +493,44 @@ def plan(root: Path, project: str, display: str, icon: str) -> list[Change]:
                 raise ValueError(f"Destination name is too long: {name}")
 
     changes = []
+    warnings = [
+        f"{path}: skipped optional transformations because the file is not tracked."
+        for path in sorted(rules.keys() - tracked)
+    ]
     destinations: dict[str, Path] = {}
     name_limit = os.pathconf(root / "src", "PC_NAME_MAX")
     path_limit = os.pathconf(root / "src", "PC_PATH_MAX")
     package_roots = {("src", package) for package in PACKAGES}
     for source in sorted(tracked):
         in_package = len(source.parts) > 2 and source.parts[:2] in package_roots
-        if not (
-            in_package
-            or source in ROOT_FILES
-            or source in rules
-            or source == Path("tests/integration/test_motor_emulation.py")
-        ):
+        transform = in_package or source in ROOT_FILES or source in rules or source == STARTER_TEST
+        check_only = source == Path("compose.yaml") or (
+            source.is_relative_to("tests/integration") and source.suffix == ".py"
+        )
+        if not (transform or check_only):
             continue
         file = root / source
         if not file.is_file() or any(
             (root / part).is_symlink() for part in (source, *source.parents)
         ):
             raise ValueError(f"Expected a regular template file: {source}")
+        if not transform:
+            tokens = sorted(
+                set(PACKAGE_TOKEN.findall(file.read_bytes().decode("utf-8", "replace")))
+            )
+            if tokens:
+                warnings.append(
+                    f"{source}: references outside the transformation scope "
+                    f"({', '.join(tokens)}). Update manually."
+                )
+            continue
         destination = (
             Path(*(names.get(part, part) for part in source.parts)) if in_package else source
         )
+        if in_package and any(
+            token in part and part != token for part in source.parts[2:] for token in names
+        ):
+            warnings.append(f"{source}: kept a composite asset name. Review filename references.")
         if len(os.fsencode(root / destination)) >= path_limit:
             raise ValueError(f"Destination path is too long: {destination}")
         for new_path in (destination, *destination.parents):
@@ -316,10 +540,12 @@ def plan(root: Path, project: str, display: str, icon: str) -> list[Change]:
             key = str(new_path).casefold()
             if destinations.setdefault(key, old_path) != old_path:
                 raise ValueError(f"Multiple paths map to destination: {new_path}")
-        updated = plan_content(file, source, names, rules.get(source, []), in_package)
+        updated, details = plan_content(
+            file, source, names, rules.get(source, []), in_package, warnings
+        )
         if destination != source or updated is not None:
-            changes.append(Change(source, destination, updated))
-    return changes
+            changes.append(Change(source, destination, updated, details))
+    return changes, warnings
 
 
 def apply_changes(root: Path, changes: list[Change]) -> None:
@@ -364,14 +590,18 @@ def main() -> int:
         if dry_run not in ("", "0", "1"):
             raise ValueError("Set DRY_RUN=1 to preview changes or DRY_RUN=0 to apply them.")
         root = Path.cwd()
-        changes = plan(root, project, display, icon)
+        changes, warnings = plan(root, project, display, icon)
         print(f"[INFO] Project: {project} ({display}) {icon}")
         for change in changes:
             if change.source != change.destination:
                 print(f"[INFO] Rename {change.source} -> {change.destination}")
             if change.updated is not None:
                 print(f"[INFO] Update {change.destination}")
-        print(f"[INFO] Add {MARKER}")
+                for detail in change.details:
+                    print(f"       {detail}")
+        for warning in warnings:
+            print(f"[WARN] {warning}")
+        print(f"[INFO] Add {MARKER} with the project identifier, display name, and icon")
         if dry_run == "1":
             print("[SUCCESS] Dry run complete.")
         else:

@@ -16,7 +16,7 @@ ORANGE=$'\033[38;5;208m'
 BOLD=$'\033[1m'
 RESET=$'\033[0m'
 
-printf '\n%b%s BURC Launchpad Build%b\n' "${BOLD}${ORANGE}" '🚀' "${RESET}"
+printf '\n%b%s Build%b\n' "${BOLD}${ORANGE}" '🚀 BURC Launchpad' "${RESET}"
 
 printf '%b======================%b\n\n' \
     "${ORANGE}" "${RESET}"
@@ -29,4 +29,4 @@ printf '%b======================%b\n\n' \
         -DPython3_EXECUTABLE=/opt/venv/bin/python \
         -DBUILD_TESTING=ON
 
-printf '\n%bBuild complete. Ready for liftoff! %s%b\n' "${BOLD}${ORANGE}" '🚀' "${RESET}"
+printf '\n%bBuild complete.%b\n' "${BOLD}${ORANGE}" "${RESET}"

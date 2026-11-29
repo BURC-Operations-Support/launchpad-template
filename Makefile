@@ -75,7 +75,7 @@ endif
 # ============================================================
 
 help:
-	@printf '\n%b%s BURC Launchpad%b\n' "$(BOLD)$(ORANGE)" '🚀' "$(RESET)"
+	@printf '\n%b%s Command Reference%b\n' "$(BOLD)$(ORANGE)" '🚀 BURC Launchpad' "$(RESET)"
 	@printf '%b=================%b\n' "$(ORANGE)" "$(RESET)"
 	@printf '\n  make help             Show this command reference (default)\n'
 	@printf '\nGetting started:\n'
@@ -205,12 +205,12 @@ run: sim
 
 # Execute against emulated external dependencies.
 sim:
-	@printf '\n%s BURC Launchpad Application (simulation)\n' '🚀'
+	@printf '\n%b%s Application (simulation)%b\n' "$(BOLD)$(ORANGE)" '🚀 BURC Launchpad' "$(RESET)"
 	@$(RUN) ros2 launch $(APP_PACKAGE) $(APP_LAUNCH) mode:=sim
 
 # Explicitly opt into physical hardware execution.
 run-hardware:
-	@printf '\n%s BURC Launchpad Application (hardware)\n' '🚀'
+	@printf '\n%b%s Application (hardware)%b\n' "$(BOLD)$(ORANGE)" '🚀 BURC Launchpad' "$(RESET)"
 	@$(RUN) ros2 launch $(APP_PACKAGE) $(APP_LAUNCH) mode:=hardware
 
 # ============================================================
@@ -220,7 +220,7 @@ run-hardware:
 # Execute Python and CMake-based package tests.
 # Physical hardware tests are excluded by default in pytest.
 test:
-	@printf '\n%s BURC Launchpad Tests\n' '🚀'
+	@printf '\n%b%s Tests%b\n' "$(BOLD)$(ORANGE)" '🚀 BURC Launchpad' "$(RESET)"
 	@$(RUN) launchpad-pytest -m "not hardware"
 	@$(RUN) bash scripts/cpp-test.sh
 

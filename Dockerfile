@@ -28,6 +28,7 @@
 # ------------------------------------------------------------
 
 FROM ghcr.io/burc-operations-support/launchpad:main AS development
+LABEL org.opencontainers.image.title="BURC Launchpad"
 
 SHELL ["/bin/bash", "-c"]
 
@@ -170,6 +171,7 @@ RUN source /usr/local/bin/launchpad-env.sh --underlay-only \
 # Additional runtime dependencies are resolved from the
 # project's ROS manifests.
 FROM ros:lyrical-ros-core-resolute AS runtime
+LABEL org.opencontainers.image.title="BURC Launchpad"
 
 SHELL ["/bin/bash", "-c"]
 
@@ -233,14 +235,14 @@ COPY --chmod=755 \
 # Project developers should normally leave this unchanged.
 #
 # Example Compose commands:
-#   ["ros2", "run", "my_package", "my_node"]
-#   ["ros2", "launch", "my_package", "bringup.launch.py"]
+#   ["ros2", "run", "robot_application", "heartbeat"]
+#   ["ros2", "launch", "robot_bringup", "bringup_launch.py", "mode:=sim"]
 #
 # exec in the entrypoint script allows application processes
 # to receive container shutdown signals directly.
 ENTRYPOINT ["/usr/local/bin/liftoff"]
 
-# Neutral template default.
+# Command-neutral runtime default.
 # Individual projects should configure their application
 # command through Compose or CMD.
 CMD ["bash"]

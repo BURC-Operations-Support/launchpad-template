@@ -1,6 +1,7 @@
 # Robot Description
 
-This package contains robot description and model assets.
+This package provides directories for robot descriptions and model assets.
+The starter directories are empty until project maintainers add assets.
 
 ## Directory structure
 
@@ -35,5 +36,4 @@ in the package.xml of the package that requires them.
 Launchpad does not mandate a simulation engine, motion
 planning framework, or robot description format.
 
-Robot-specific models and their associated configuration
-are the responsibility of downstream projects.
+Project maintainers supply robot models and their associated configuration.

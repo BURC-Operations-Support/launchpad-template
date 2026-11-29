@@ -1,5 +1,6 @@
 """Regression checks for the host-side Make command reference."""
 
+import json
 import re
 import shutil
 import subprocess
@@ -39,5 +40,15 @@ class TestMakeHelp(unittest.TestCase):
             self.assertEqual((root / "help").read_bytes(), b"")
 
         reference = output.decode("utf-8")
-        self.assertIn("\x1b[38;5;208m🚀 BURC Launchpad", reference)
+        marker = REPO / ".launchpad-project.json"
+        if marker.exists():
+            project = json.loads(marker.read_text(encoding="utf-8"))
+            identity = f"{project['icon']} {project['display_name']}"
+            self.assertIn("Powered by BURC Launchpad", reference)
+            self.assertIn("One-time template initializer (already complete)", reference)
+            self.assertNotIn("make liftoff PROJECT=", reference)
+        else:
+            identity = "🚀 BURC Launchpad"
+            self.assertIn("make liftoff PROJECT=", reference)
+        self.assertIn(f"\x1b[38;5;208m{identity} Command Reference\x1b[0m", reference)
         self.assertEqual(set(re.findall(r"(?m)^  make ([\w-]+) +", reference)), targets)

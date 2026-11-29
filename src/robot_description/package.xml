@@ -7,7 +7,7 @@
     <version>0.1.0</version>
 
     <description>
-        Robot description and model assets for a BURC Launchpad project.
+        Scaffolding for robot descriptions and model assets in BURC Launchpad.
     </description>
 
     <maintainer email="burobotclub@gmail.com">

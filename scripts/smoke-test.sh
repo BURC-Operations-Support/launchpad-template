@@ -17,7 +17,7 @@
 
 set -euo pipefail
 
-printf '\n%s BURC Launchpad Production Smoke Test\n' '🚀'
+printf '\n\033[1;38;5;208m%s Production Smoke Test\033[0m\n' '🚀 BURC Launchpad'
 printf '=======================================\n\n'
 
 # Verify package discovery through the installed ROS overlay.

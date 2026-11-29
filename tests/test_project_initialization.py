@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -27,7 +28,14 @@ class TestProjectInitialization(unittest.TestCase):
             .decode()
             .split("\0")
         )
-        files.extend(("scripts/initialize_project.py", "tests/test_project_initialization.py"))
+        files.extend(
+            (
+                "docs/launchpad.md",
+                "docs/starter-application.md",
+                "scripts/initialize_project.py",
+                "tests/test_project_initialization.py",
+            )
+        )
         for name in sorted(set(filter(None, files))):
             source = REPO / name
             if source.is_file() and name != ".launchpad-project.json":
@@ -90,6 +98,7 @@ class TestProjectInitialization(unittest.TestCase):
             "scripts/setup.sh",
             "scripts/update-platform.sh",
             ".github/workflows/ci.yaml",
+            "compose.yaml",
             "scripts/initialize_project.py",
             "tests/test_project_initialization.py",
         )
@@ -110,8 +119,12 @@ class TestProjectInitialization(unittest.TestCase):
             {"project": "arctos_rover", "display_name": display, "icon": icon},
         )
         self.assertEqual(json.loads(self.read(".devcontainer/devcontainer.json"))["name"], display)
-        self.assertEqual(self.read("compose.yaml").splitlines()[0], 'name: "arctos_rover"')
-        self.assertIn('org.opencontainers.image.title="arctos_rover"', self.read("Dockerfile"))
+        dockerfile = self.read("Dockerfile")
+        self.assertEqual(
+            dockerfile.count(r'org.opencontainers.image.title="ARCTOS & \"Rovers\""'), 2
+        )
+        self.assertIn('"arctos_rover_bringup", "bringup_launch.py", "mode:=sim"', dockerfile)
+        self.assertIn('CMD ["bash"]', dockerfile)
         for suffix in ("application", "bringup", "cpp", "description"):
             name = f"arctos_rover_{suffix}"
             manifest = ElementTree.fromstring(self.read(f"src/{name}/package.xml"))
@@ -128,26 +141,65 @@ class TestProjectInitialization(unittest.TestCase):
         self.assertIn("APP_PACKAGE := arctos_rover_bringup", self.read("Makefile"))
         help_output = subprocess.check_output(["make", "help"], cwd=self.root, text=True)
         self.assertEqual(subprocess.check_output(["make"], cwd=self.root, text=True), help_output)
-        self.assertIn(f"{icon} BURC Launchpad", help_output)
+        self.assertIn(f"{icon} {display} Command Reference", help_output)
+        self.assertIn("Powered by BURC Launchpad", help_output)
         self.assertIn("arctos_rover_bringup/bringup_launch.py", help_output)
-        self.assertIn("ICON sets the project icon (default: 🚀)", help_output)
+        self.assertIn("One-time template initializer (already complete)", help_output)
+        self.assertNotIn("make liftoff PROJECT=", help_output)
         command_output = subprocess.check_output(
             ["make", "test", "run", "run-hardware", "RUN=true"], cwd=self.root, text=True
         )
         for heading in ("Tests", "Application (simulation)", "Application (hardware)"):
-            self.assertIn(f"{icon} BURC Launchpad {heading}", command_output)
-        for script, count in (("build", 2), ("cpp-lint", 1), ("cpp-test", 1), ("smoke-test", 1)):
-            self.assertEqual(self.read(f"scripts/{script}.sh").count(f"'{icon}'"), count)
+            self.assertIn(f"{icon} {display} {heading}", command_output)
+        for script, operation in (
+            ("build", "Build"),
+            ("cpp-lint", "C/C++ Static Analysis"),
+            ("cpp-test", "C/C++ Tests"),
+            ("smoke-test", "Production Smoke Test"),
+        ):
+            line = next(
+                line
+                for line in self.read(f"scripts/{script}.sh").splitlines()
+                if line.startswith("printf ") and f"%s {operation}" in line
+            )
+            heading = subprocess.check_output(["bash", "-c", line], text=True)
+            self.assertIn(f"{icon} {display} {operation}", heading)
+        self.assertNotIn("Ready for liftoff!", self.read("scripts/build.sh"))
         self.assertIn("import arctos_rover_application", self.read("scripts/smoke-test.sh"))
         for name in ("pyproject.toml", "uv.lock"):
             self.assertIn('name = "arctos-rover"', self.read(name))
         self.assertIn("src/arctos_rover_application", self.read("pyrightconfig.json"))
         self.assertIn("launchpad:main", self.read("Dockerfile"))
         self.assertIn("LAUNCHPAD_ENV", self.read("Dockerfile"))
-        self.assertIn("LAUNCHPAD_MODE", self.read("README.md"))
+        self.assertIn("LAUNCHPAD_MODE", self.read("docs/starter-application.md"))
         self.assertIn("LAUNCHPAD_ANALYSIS_JOBS", self.read("Makefile"))
         self.assertIn("launchpad-pytest", self.read("Makefile"))
-        self.assertIn("authored by Cole H. Shaigec", self.read("README.md"))
+        self.assertIn("authored by Cole H. Shaigec", self.read("docs/launchpad.md"))
+        readme = self.read("README.md")
+        self.assertTrue(readme.startswith(f"# {icon} ARCTOS &#38; &#34;Rovers&#34;\n"))
+        self.assertIn("replaceable demonstration", readme)
+        self.assertNotIn("make liftoff", readme)
+        for name in ("README.md", "docs/starter-application.md", "docs/launchpad.md"):
+            path = self.root / name
+            for url in re.findall(r"\]\(([^)]+)\)", self.read(name)):
+                if "://" not in url:
+                    self.assertTrue((path.parent / url).is_file(), f"{name}: {url}")
+        subprocess.run(
+            [
+                "python3",
+                "-B",
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests",
+                "-p",
+                "test_make_help.py",
+            ],
+            cwd=self.root,
+            check=True,
+            capture_output=True,
+        )
         self.assertEqual(ignored.read_bytes(), b"\x00robot_cpp")
         for name, original in originals.items():
             self.assertEqual(self.read(name), original)
@@ -173,6 +225,21 @@ class TestProjectInitialization(unittest.TestCase):
                 b"package: arctos_application\n",
             ),
             (
+                "robot_bringup/config/robot.rviz",
+                b"Description Topic: robot_description\n",
+                b"Description Topic: robot_description\n",
+            ),
+            (
+                "robot_description/models/resources.json",
+                b'{"package": "robot_description", "mesh": "package://robot_description/body.dae"}',
+                b'{"package": "arctos_description", "mesh": "package://arctos_description/body.dae"}',
+            ),
+            (
+                "robot_description/models/robot_description_model.world",
+                b"<uri>package://robot_description/body</uri><uri>model://robot_description</uri>",
+                b"<uri>package://arctos_description/body</uri><uri>model://robot_description</uri>",
+            ),
+            (
                 "robot_description/models/calibration.data",
                 b"robot_description",
                 b"robot_description",
@@ -183,14 +250,26 @@ class TestProjectInitialization(unittest.TestCase):
         for name, original, _ in assets:
             path = self.root / "src" / name
             path.write_bytes(original)
+        extra_test = self.root / "tests/integration/test_extra.py"
+        extra_test.write_text("import robot_application\n", encoding="utf-8")
         self.commit()
 
-        self.check_success(self.run_liftoff("PROJECT=arctos"))
+        result = self.run_liftoff("PROJECT=arctos")
+        self.check_success(result)
+        self.assertIn("kept unsupported or non-text content unchanged", result.stdout)
+        self.assertIn("robot.rviz: kept unrecognized package-name occurrences", result.stdout)
+        self.assertIn("robot_description_model.world: kept a composite asset name", result.stdout)
+        self.assertIn(
+            "robot_description_model.world: kept unrecognized package-name occurrences",
+            result.stdout,
+        )
+        self.assertIn("test_extra.py: references outside the transformation scope", result.stdout)
+        self.assertEqual(extra_test.read_text(encoding="utf-8"), "import robot_application\n")
 
         self.assertEqual(json.loads(self.read(".launchpad-project.json"))["icon"], "🚀")
         help_output = subprocess.check_output(["make", "help"], cwd=self.root, text=True)
-        self.assertIn("🚀 BURC Launchpad", help_output)
-        self.assertIn("'🚀'", self.read("scripts/build.sh"))
+        self.assertIn("🚀 Arctos Command Reference", help_output)
+        self.assertIn("'🚀 Arctos'", self.read("scripts/build.sh"))
         for name, _, expected in assets:
             with self.subTest(asset=name):
                 source = self.root / "src" / name
@@ -201,18 +280,26 @@ class TestProjectInitialization(unittest.TestCase):
         self.assertFalse((self.root / "src/robot_bringup").exists())
 
     def test_missing_cosmetic_metadata_is_allowed(self) -> None:
-        readme = self.root / "README.md"
-        text = self.read("README.md")
-        self.assertTrue(text.startswith("![CI/CD]"))
-        readme.write_text(text.split("\n", 1)[1], encoding="utf-8")
+        path = self.root / "pyproject.toml"
+        original = 'description = "Standardized ROS2 project template for BURC"'
+        custom = 'description = "Locally customized workspace"'
+        path.write_text(self.read("pyproject.toml").replace(original, custom), encoding="utf-8")
         self.commit()
 
+        dry_run = self.run_liftoff("PROJECT=arctos", "DRY_RUN=1")
+        self.check_success(dry_run)
+        self.assertIn("pyproject.toml: skipped optional transformation", dry_run.stdout)
+        self.assertIn("replace template onboarding with the project README", dry_run.stdout)
+        self.assertEqual(self.git("status", "--porcelain"), "")
         self.check_success(self.run_liftoff("PROJECT=arctos"))
-        self.assertIn("# Arctos\n", self.read("README.md"))
+        self.assertIn(custom, self.read("pyproject.toml"))
+        self.assertIn("# 🚀 Arctos\n", self.read("README.md"))
 
     def test_missing_required_metadata_is_rejected_before_mutation(self) -> None:
         for filename, original, replacement in (
             ("uv.lock", 'name = "burc-launchpad-template"', 'name = "other-workspace"'),
+            ("Makefile", "%s Command Reference", "%s Command List"),
+            ("Dockerfile", 'image.title="BURC Launchpad"', 'image.title="Other Workspace"'),
             (
                 "src/robot_bringup/package.xml",
                 "<exec_depend>robot_cpp</exec_depend>",
@@ -228,7 +315,8 @@ class TestProjectInitialization(unittest.TestCase):
 
                 result = self.run_liftoff("PROJECT=arctos")
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn(f"Expected template metadata is missing in {filename}", result.stderr)
+                self.assertIn("Expected template metadata is missing", result.stderr)
+                self.assertIn(filename, result.stderr)
                 self.assertEqual(self.git("status", "--porcelain"), "")
                 self.assertFalse((self.root / "src/arctos_bringup").exists())
                 self.assertFalse((self.root / ".launchpad-project.json").exists())
@@ -261,7 +349,7 @@ class TestProjectInitialization(unittest.TestCase):
         self.assertFalse((self.root / "unexpected").exists())
 
     def test_icon_is_passed_and_rendered_literally(self) -> None:
-        icon = """🦾 % '\\" `touch unexpected` $(shell touch unexpected) \& #"""
+        icon = """🦾 % '\\" `touch unexpected` $(shell touch unexpected) \\& #"""
         dry_run = self.run_liftoff("PROJECT=arctos", f"ICON={icon}", "DRY_RUN=1")
         self.check_success(dry_run)
         self.assertIn(icon, dry_run.stdout)
@@ -270,7 +358,7 @@ class TestProjectInitialization(unittest.TestCase):
         self.check_success(self.run_liftoff("PROJECT=arctos", f"ICON={icon}"))
         self.assertEqual(json.loads(self.read(".launchpad-project.json"))["icon"], icon)
         help_output = subprocess.check_output(["make", "help"], cwd=self.root, text=True)
-        self.assertIn(f"{icon} BURC Launchpad", help_output)
+        self.assertIn(f"{icon} Arctos", help_output)
         self.assertFalse((self.root / "unexpected").exists())
 
     def test_invalid_icons_leave_checkout_unchanged(self) -> None:
