@@ -120,6 +120,10 @@ class TestProjectInitialization(unittest.TestCase):
             self.read("src/arctos_rover_cpp/include/arctos_rover_cpp/application.hpp"),
         )
         self.assertIn("APP_PACKAGE := arctos_rover_bringup", self.read("Makefile"))
+        help_output = subprocess.check_output(["make", "help"], cwd=self.root, text=True)
+        self.assertEqual(subprocess.check_output(["make"], cwd=self.root, text=True), help_output)
+        self.assertIn("🚀 BURC Launchpad", help_output)
+        self.assertIn("arctos_rover_bringup/bringup_launch.py", help_output)
         self.assertIn("import arctos_rover_application", self.read("scripts/smoke-test.sh"))
         for name in ("pyproject.toml", "uv.lock"):
             self.assertIn('name = "arctos-rover"', self.read(name))

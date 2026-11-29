@@ -69,7 +69,7 @@ else
     RUN := docker compose exec -T dev /usr/local/bin/liftoff
     IN_CONTAINER := false
 endif
-\
+
 # ============================================================
 # Developer guidance
 # ============================================================
@@ -77,23 +77,35 @@ endif
 help:
 	@printf '\n%b🚀 BURC Launchpad%b\n' "$(BOLD)$(ORANGE)" "$(RESET)"
 	@printf '%b=================%b\n' "$(ORANGE)" "$(RESET)"
+	@printf '\n  make help             Show this command reference (default)\n'
 	@printf '\nGetting started:\n'
-	@printf '  make liftoff PROJECT=<id>  Initialize a new project on the host\n'
-	@printf '  make preflight        Verify environment readiness\n'
-	@printf '  make setup            Install project dependencies\n'
-	@printf '\nDevelopment:\n'
-	@printf '  make format           Automatically format source code\n'
-	@printf '  make fix              Apply safe automatic lint fixes\n'
-	@printf '  make format-check     Verify source code formatting\n'
-	@printf '  make lint             Identify code quality violations\n'
-	@printf '  make check            Execute static quality checks\n'
-	@printf '  make build            Build the ROS workspace\n'
-	@printf '  make test             Execute automated tests\n'
-	@printf '  make run              Start the robot application\n'
+	@printf '  make liftoff          Initialize a clean template checkout on the host\n'
+	@printf '    PROJECT=<id> is required. DISPLAY_NAME overrides the generated name.\n'
+	@printf '    DRY_RUN=1 previews changes. DRY_RUN=0 (default) applies them.\n'
+	@printf '    make liftoff PROJECT=arctos\n'
+	@printf '    make liftoff PROJECT=arctos DISPLAY_NAME="ARCTOS" DRY_RUN=1\n'
+	@printf '  make preflight        Check host or development container readiness\n'
+	@printf '  make setup            Start the development container on the host and install dependencies\n'
+	@printf '\nFormatting and quality checks:\n'
+	@printf '  make format           Format Python and C/C++ source code\n'
+	@printf '  make fix              Apply safe automatic Python lint fixes\n'
+	@printf '  make format-check     Check Python and C/C++ formatting\n'
+	@printf '  make lint             Run Ruff lint and Pyright\n'
+	@printf '  make analyze          Run clang-tidy after building (two workers by default)\n'
+	@printf '    make analyze LAUNCHPAD_ANALYSIS_JOBS=2\n'
+	@printf '  make check            Run format-check and lint\n'
+	@printf '\nBuilding and testing:\n'
+	@printf '  make build            Build and install the ROS workspace\n'
+	@printf '  make test             Run Python and CMake tests after building (excludes hardware pytest tests)\n'
+	@printf '  make ci               Run build, check, analyze, and test in order\n'
+	@printf '\nRunning the application:\n'
+	@printf '  Launch file: %s/%s\n' "$(APP_PACKAGE)" "$(APP_LAUNCH)"
+	@printf '  make run              Run in simulation mode (same as make sim)\n'
+	@printf '  make sim              Run with simulated external dependencies\n'
+	@printf '  make run-hardware     Run in physical hardware mode\n'
 	@printf '\nMaintenance:\n'
-	@printf '  make clean            Remove generated build artifacts\n'
-	@printf '  make update-platform  Upgrade Launchpad (host only)\n'
-	@printf '  make ci		 	     Run continuous integration workflow\n'
+	@printf '  make clean            Remove generated build, install, and log directories\n'
+	@printf '  make update-platform  Upgrade Launchpad and recreate the development container (host only)\n'
 	@printf '\n'
 
 # ============================================================
