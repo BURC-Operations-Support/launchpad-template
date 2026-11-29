@@ -68,7 +68,9 @@ Install Git, Bash, Make, Python 3.9 or newer, and Docker with the `docker compos
 
    Choose your own lowercase project identifier. For example, `PROJECT=arctos` defaults to the display name **Arctos**. Add `DISPLAY_NAME="ARCTOS"` to override it or `DRY_RUN=1` to preview the changes. Use lowercase letters, digits, and single underscores between groups, starting with a letter. Python keywords and the template prefix `robot` are reserved.
 
-   Liftoff requires a clean Git working tree and runs once per project. It renames the template packages and updates project metadata using host Python and Git. Review the resulting changes and include the `.launchpad-project.json` record in your project commit. Setup provisions the container, and simulation runs the application after it is built.
+   Project commands use 🚀 by default. To pick a different icon, run `make liftoff PROJECT=arctos DISPLAY_NAME="ARCTOS" ICON="🦾"` in place of the initialization command above. `ICON` accepts single-line text, including emoji sequences. Launchpad preflight and other shared platform commands retain their branding.
+
+   Liftoff requires a clean Git working tree and runs once per project. It renames the template packages and updates project metadata using host Python and Git. Review the resulting changes and commit `.launchpad-project.json`, which records the project identifier, display name, and icon. Setup provisions the container, and simulation runs the application after it is built.
 
    Follow any `[FAIL]` remediation and rerun preflight. The host warning that the container toolchain has yet to be inspected is expected before provisioning.
 3. In the same host terminal, build and start the Compose development service, install dependencies, and compile the workspace.
@@ -102,7 +104,7 @@ Run these commands from the repository root. On the host, container-backed recip
 | Command | Behavior |
 | --- | --- |
 | `make` or `make help` | Print the built-in command summary. |
-| `make liftoff PROJECT=<id>` | Initialize a clean template checkout on the host. `DISPLAY_NAME` customizes the display name and `DRY_RUN=1` previews changes. |
+| `make liftoff PROJECT=<id>` | Initialize a clean template checkout on the host. `DISPLAY_NAME` sets the display name, `ICON` sets the project icon (default 🚀), and `DRY_RUN=1` previews changes. |
 | `make preflight` | Check Git and host Docker readiness or inspect ROS, Python, C++, and CAN userspace tooling in the Dev Container. Failures return a nonzero status. |
 | `make setup` | On the host, build and start `dev` with Compose. Synchronize locked Python dependencies and update and install ROS dependencies in the container. Workspace compilation is a separate step. |
 | `make format` | Apply Ruff formatting to Python and clang-format to C/C++ files under `src/`. Ruff scans `src/`, `scripts/`, and `tests/`. |

@@ -35,7 +35,7 @@ fi
 
 mapfile -t PACKAGES <<< "$PACKAGE_LIST"
 
-printf '\n🚀 BURC Launchpad C/C++ Tests\n'
+printf '\n%s BURC Launchpad C/C++ Tests\n' '🚀'
 printf '=============================\n\n'
 
 printf '[INFO] Selected CMake packages:\n'

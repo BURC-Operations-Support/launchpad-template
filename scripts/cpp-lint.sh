@@ -61,7 +61,7 @@ if [[ "${#DATABASES[@]}" -eq 0 ]]; then
     exit 1
 fi
 
-printf '\n🚀 BURC Launchpad C/C++ Static Analysis\n'
+printf '\n%s BURC Launchpad C/C++ Static Analysis\n' '🚀'
 printf '======================================\n\n'
 
 printf '[INFO] Analysis workers: %s\n' "$JOBS"

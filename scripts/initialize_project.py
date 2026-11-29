@@ -6,8 +6,10 @@ import json
 import keyword
 import os
 import re
+import shlex
 import subprocess
 import sys
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
@@ -15,6 +17,22 @@ from xml.sax.saxutils import escape as xml_escape
 PACKAGES = ("robot_application", "robot_cpp", "robot_bringup", "robot_description")
 PACKAGE_TOKEN = re.compile(r"\b(?:" + "|".join(PACKAGES) + r")\b")
 MARKER = Path(".launchpad-project.json")
+DEFAULT_ICON = "🚀"
+PROJECT_ICON_HEADINGS = {
+    Path("Makefile"): (
+        (r"\n%b%s BURC Launchpad%b\n", '"$(BOLD)$(ORANGE)" '),
+        (r"\n%s BURC Launchpad Application (simulation)\n", ""),
+        (r"\n%s BURC Launchpad Application (hardware)\n", ""),
+        (r"\n%s BURC Launchpad Tests\n", ""),
+    ),
+    Path("scripts/build.sh"): (
+        (r"\n%b%s BURC Launchpad Build%b\n", '"${BOLD}${ORANGE}" '),
+        (r"\n%bBuild complete. Ready for liftoff! %s%b\n", '"${BOLD}${ORANGE}" '),
+    ),
+    Path("scripts/cpp-lint.sh"): ((r"\n%s BURC Launchpad C/C++ Static Analysis\n", ""),),
+    Path("scripts/cpp-test.sh"): ((r"\n%s BURC Launchpad C/C++ Tests\n", ""),),
+    Path("scripts/smoke-test.sh"): ((r"\n%s BURC Launchpad Production Smoke Test\n", ""),),
+}
 ROOT_FILES = {
     Path("Makefile"),
     Path("README.md"),
@@ -93,6 +111,21 @@ def project_values(project: str, display: str) -> tuple[str, str]:
     return project, display
 
 
+def project_icon(icon: str) -> str:
+    icon = icon or DEFAULT_ICON
+    # Emoji sequences can contain zero-width joiners and Unicode tag characters.
+    visible = [
+        char for char in icon if char != "\u200d" and not "\U000e0020" <= char <= "\U000e007f"
+    ]
+    if not all(char.isprintable() for char in visible) or not any(
+        unicodedata.category(char)[0] in "LNPS" for char in visible
+    ):
+        raise ValueError(
+            "ICON must contain visible text on a single line without control characters."
+        )
+    return icon
+
+
 def git(root: Path, *args: str) -> bytes:
     result = subprocess.run(
         ["git", *args],
@@ -106,7 +139,7 @@ def git(root: Path, *args: str) -> bytes:
     return result.stdout
 
 
-def metadata_rules(project: str, display: str) -> dict[Path, list[MetadataRule]]:
+def metadata_rules(project: str, display: str, icon: str) -> dict[Path, list[MetadataRule]]:
     quoted = json.dumps(display, ensure_ascii=False)
     description = json.dumps(f"ROS 2 workspace for {display}", ensure_ascii=False)
     distribution = project.replace("_", "-")
@@ -158,6 +191,18 @@ def metadata_rules(project: str, display: str) -> dict[Path, list[MetadataRule]]
             )
         ],
     }
+    # Only replace the literal printf icon operand in project command files.
+    # Make expands dollar signs before handing its recipes to the shell.
+    for path, headings in PROJECT_ICON_HEADINGS.items():
+        operand = shlex.quote(icon)
+        if path == Path("Makefile"):
+            operand = operand.replace("$", "$$")
+        for heading, leading_arguments in headings:
+            prefix = f"printf '{heading}' {leading_arguments}"
+            rules.setdefault(path, []).append(
+                MetadataRule(f"{prefix}'{DEFAULT_ICON}'", f"{prefix}{operand}", required=False)
+            )
+
     for package, old, new in (
         (
             "robot_application",
@@ -210,7 +255,7 @@ def plan_content(
     return updated.encode("utf-8") if updated != content else None
 
 
-def plan(root: Path, project: str, display: str) -> list[Change]:
+def plan(root: Path, project: str, display: str, icon: str) -> list[Change]:
     if git(root, "rev-parse", "--show-prefix").strip():
         raise ValueError("Run Liftoff from the root of the template checkout.")
     marker = root / MARKER
@@ -225,7 +270,7 @@ def plan(root: Path, project: str, display: str) -> list[Change]:
     if any(entry and (entry[:1].islower() or entry.startswith(b"S ")) for entry in index_entries):
         raise ValueError("Git has assume-unchanged or skip-worktree entries. Use a full checkout.")
     tracked = {Path(os.fsdecode(entry[2:])) for entry in index_entries if entry}
-    rules = metadata_rules(project, display)
+    rules = metadata_rules(project, display, icon)
     if missing := REQUIRED_FILES - tracked:
         raise ValueError(f"Expected tracked template file is missing: {min(missing)}")
 
@@ -297,12 +342,15 @@ def apply_changes(root: Path, changes: list[Change]) -> None:
             directory.rmdir()
 
 
-def apply(root: Path, changes: list[Change], project: str, display: str) -> None:
+def apply(root: Path, changes: list[Change], project: str, display: str, icon: str) -> None:
     # Reserve the checkout before the first edit so two Liftoff runs cannot apply concurrently.
     with (root / MARKER).open("x", encoding="utf-8") as marker:
         apply_changes(root, changes)
         json.dump(
-            {"project": project, "display_name": display}, marker, ensure_ascii=False, indent=2
+            {"project": project, "display_name": display, "icon": icon},
+            marker,
+            ensure_ascii=False,
+            indent=2,
         )
         marker.write("\n")
 
@@ -311,12 +359,13 @@ def main() -> int:
     print("\n🚀 BURC Launchpad Liftoff", flush=True)
     try:
         project, display = project_values(os.getenv("PROJECT", ""), os.getenv("DISPLAY_NAME", ""))
+        icon = project_icon(os.getenv("ICON", ""))
         dry_run = os.getenv("DRY_RUN", "")
         if dry_run not in ("", "0", "1"):
             raise ValueError("Set DRY_RUN=1 to preview changes or DRY_RUN=0 to apply them.")
         root = Path.cwd()
-        changes = plan(root, project, display)
-        print(f"[INFO] Project: {project} ({display})")
+        changes = plan(root, project, display, icon)
+        print(f"[INFO] Project: {project} ({display}) {icon}")
         for change in changes:
             if change.source != change.destination:
                 print(f"[INFO] Rename {change.source} -> {change.destination}")
@@ -326,7 +375,7 @@ def main() -> int:
         if dry_run == "1":
             print("[SUCCESS] Dry run complete.")
         else:
-            apply(root, changes, project, display)
+            apply(root, changes, project, display, icon)
             print("[SUCCESS] Project initialized. Review the changes with git status.")
     except (OSError, ValueError) as error:
         print(f"[FAIL] {error}", file=sys.stderr)

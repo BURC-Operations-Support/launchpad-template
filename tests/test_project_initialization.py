@@ -76,6 +76,7 @@ class TestProjectInitialization(unittest.TestCase):
         result = self.run_liftoff("PROJECT=arctos_2", "DRY_RUN=1")
         self.check_success(result)
         self.assertIn("arctos_2 (Arctos 2)", result.stdout)
+        self.assertIn("[INFO] Project: arctos_2 (Arctos 2) 🚀", result.stdout)
         self.assertIn("src/arctos_2_application/", result.stdout)
         self.assertFalse((self.root / ".launchpad-project.json").exists())
         self.assertEqual((self.root / ".git/index").read_bytes(), index)
@@ -86,6 +87,7 @@ class TestProjectInitialization(unittest.TestCase):
             "scripts/liftoff.sh",
             "scripts/launchpad-env.sh",
             "scripts/preflight.sh",
+            "scripts/setup.sh",
             "scripts/update-platform.sh",
             ".github/workflows/ci.yaml",
             "scripts/initialize_project.py",
@@ -95,13 +97,17 @@ class TestProjectInitialization(unittest.TestCase):
         ignored = self.root / "src/robot_cpp/__pycache__/cache.pyc"
         ignored.parent.mkdir()
         ignored.write_bytes(b"\x00robot_cpp")
-        result = self.run_liftoff("PROJECT=arctos_rover", 'DISPLAY_NAME=ARCTOS & "Rovers"')
+        icon = "👩🏽‍🚀"
+        result = self.run_liftoff(
+            "PROJECT=arctos_rover", 'DISPLAY_NAME=ARCTOS & "Rovers"', f"ICON={icon}"
+        )
         self.check_success(result)
+        self.assertIn("🚀 BURC Launchpad Liftoff", result.stdout)
 
         display = 'ARCTOS & "Rovers"'
         self.assertEqual(
             json.loads(self.read(".launchpad-project.json")),
-            {"project": "arctos_rover", "display_name": display},
+            {"project": "arctos_rover", "display_name": display, "icon": icon},
         )
         self.assertEqual(json.loads(self.read(".devcontainer/devcontainer.json"))["name"], display)
         self.assertEqual(self.read("compose.yaml").splitlines()[0], 'name: "arctos_rover"')
@@ -122,8 +128,16 @@ class TestProjectInitialization(unittest.TestCase):
         self.assertIn("APP_PACKAGE := arctos_rover_bringup", self.read("Makefile"))
         help_output = subprocess.check_output(["make", "help"], cwd=self.root, text=True)
         self.assertEqual(subprocess.check_output(["make"], cwd=self.root, text=True), help_output)
-        self.assertIn("🚀 BURC Launchpad", help_output)
+        self.assertIn(f"{icon} BURC Launchpad", help_output)
         self.assertIn("arctos_rover_bringup/bringup_launch.py", help_output)
+        self.assertIn("ICON sets the project icon (default: 🚀)", help_output)
+        command_output = subprocess.check_output(
+            ["make", "test", "run", "run-hardware", "RUN=true"], cwd=self.root, text=True
+        )
+        for heading in ("Tests", "Application (simulation)", "Application (hardware)"):
+            self.assertIn(f"{icon} BURC Launchpad {heading}", command_output)
+        for script, count in (("build", 2), ("cpp-lint", 1), ("cpp-test", 1), ("smoke-test", 1)):
+            self.assertEqual(self.read(f"scripts/{script}.sh").count(f"'{icon}'"), count)
         self.assertIn("import arctos_rover_application", self.read("scripts/smoke-test.sh"))
         for name in ("pyproject.toml", "uv.lock"):
             self.assertIn('name = "arctos-rover"', self.read(name))
@@ -173,6 +187,10 @@ class TestProjectInitialization(unittest.TestCase):
 
         self.check_success(self.run_liftoff("PROJECT=arctos"))
 
+        self.assertEqual(json.loads(self.read(".launchpad-project.json"))["icon"], "🚀")
+        help_output = subprocess.check_output(["make", "help"], cwd=self.root, text=True)
+        self.assertIn("🚀 BURC Launchpad", help_output)
+        self.assertIn("'🚀'", self.read("scripts/build.sh"))
         for name, _, expected in assets:
             with self.subTest(asset=name):
                 source = self.root / "src" / name
@@ -241,6 +259,27 @@ class TestProjectInitialization(unittest.TestCase):
         self.check_success(result)
         self.assertIn("$(shell touch unexpected)", result.stdout)
         self.assertFalse((self.root / "unexpected").exists())
+
+    def test_icon_is_passed_and_rendered_literally(self) -> None:
+        icon = """🦾 % '\\" `touch unexpected` $(shell touch unexpected) \& #"""
+        dry_run = self.run_liftoff("PROJECT=arctos", f"ICON={icon}", "DRY_RUN=1")
+        self.check_success(dry_run)
+        self.assertIn(icon, dry_run.stdout)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+        self.check_success(self.run_liftoff("PROJECT=arctos", f"ICON={icon}"))
+        self.assertEqual(json.loads(self.read(".launchpad-project.json"))["icon"], icon)
+        help_output = subprocess.check_output(["make", "help"], cwd=self.root, text=True)
+        self.assertIn(f"{icon} BURC Launchpad", help_output)
+        self.assertFalse((self.root / "unexpected").exists())
+
+    def test_invalid_icons_leave_checkout_unchanged(self) -> None:
+        for icon in ("🦾\nnext", "🦾\rnext", "🦾\t", "🦾\x1b", "🦾\u2028next", "\u200d"):
+            with self.subTest(icon=icon):
+                result = self.run_liftoff("PROJECT=arctos", f"ICON={icon}")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("ICON must contain visible text", result.stderr)
+                self.assertEqual(self.git("status", "--porcelain"), "")
 
 
 if __name__ == "__main__":

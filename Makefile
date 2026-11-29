@@ -75,15 +75,17 @@ endif
 # ============================================================
 
 help:
-	@printf '\n%b🚀 BURC Launchpad%b\n' "$(BOLD)$(ORANGE)" "$(RESET)"
+	@printf '\n%b%s BURC Launchpad%b\n' "$(BOLD)$(ORANGE)" '🚀' "$(RESET)"
 	@printf '%b=================%b\n' "$(ORANGE)" "$(RESET)"
 	@printf '\n  make help             Show this command reference (default)\n'
 	@printf '\nGetting started:\n'
 	@printf '  make liftoff          Initialize a clean template checkout on the host\n'
 	@printf '    PROJECT=<id> is required. DISPLAY_NAME overrides the generated name.\n'
+	@printf '    ICON sets the project icon (default: 🚀).\n'
 	@printf '    DRY_RUN=1 previews changes. DRY_RUN=0 (default) applies them.\n'
 	@printf '    make liftoff PROJECT=arctos\n'
 	@printf '    make liftoff PROJECT=arctos DISPLAY_NAME="ARCTOS" DRY_RUN=1\n'
+	@printf '    make liftoff PROJECT=arctos DISPLAY_NAME="ARCTOS" ICON="🦾"\n'
 	@printf '  make preflight        Check host or development container readiness\n'
 	@printf '  make setup            Start the development container on the host and install dependencies\n'
 	@printf '\nFormatting and quality checks:\n'
@@ -115,10 +117,12 @@ help:
 # Pass literal Make arguments through the environment to the host initializer.
 override PROJECT := $(value PROJECT)
 override DISPLAY_NAME := $(value DISPLAY_NAME)
+override ICON := $(value ICON)
 override DRY_RUN := $(value DRY_RUN)
 
 liftoff: export PROJECT := $(PROJECT)
 liftoff: export DISPLAY_NAME := $(DISPLAY_NAME)
+liftoff: export ICON := $(ICON)
 liftoff: export DRY_RUN := $(DRY_RUN)
 
 liftoff:
@@ -201,10 +205,12 @@ run: sim
 
 # Execute against emulated external dependencies.
 sim:
+	@printf '\n%s BURC Launchpad Application (simulation)\n' '🚀'
 	@$(RUN) ros2 launch $(APP_PACKAGE) $(APP_LAUNCH) mode:=sim
 
 # Explicitly opt into physical hardware execution.
 run-hardware:
+	@printf '\n%s BURC Launchpad Application (hardware)\n' '🚀'
 	@$(RUN) ros2 launch $(APP_PACKAGE) $(APP_LAUNCH) mode:=hardware
 
 # ============================================================
@@ -214,6 +220,7 @@ run-hardware:
 # Execute Python and CMake-based package tests.
 # Physical hardware tests are excluded by default in pytest.
 test:
+	@printf '\n%s BURC Launchpad Tests\n' '🚀'
 	@$(RUN) launchpad-pytest -m "not hardware"
 	@$(RUN) bash scripts/cpp-test.sh
 
